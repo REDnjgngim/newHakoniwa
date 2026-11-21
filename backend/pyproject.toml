@@ -1,0 +1,49 @@
+[project]
+name = "newhakoniwa-backend"
+version = "0.1.0"
+description = "箱庭諸島バックエンド（FastAPI + 共通フレームワーク）"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.115.0",
+    "pydantic-settings>=2.16.3",
+    "sqlalchemy>=2.1.9",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pyright>=1.1.390",
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+  "E", "F",   # 基本的な文法・未使用変数など
+  "I",        # import の並び順
+  "UP",       # 古い書き方を新しい書き方へ
+  "B",        # バグになりやすい書き方
+  "SIM",      # 簡略化できる書き方
+  "ASYNC",    # async まわりの落とし穴
+]
+
+ignore = [
+  "B008",     # FastAPI の Depends(...) を引数の初期値に書くため、誤検知になる
+]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["app", "tests"]
