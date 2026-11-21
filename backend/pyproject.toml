@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "箱庭諸島バックエンド（FastAPI + 共通フレームワーク）"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.115.0",
+    "pydantic-settings>=2.16.3",
+    "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.32.0",
 ]
 
