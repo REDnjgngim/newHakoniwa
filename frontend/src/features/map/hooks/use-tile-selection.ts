@@ -12,7 +12,7 @@ export type TileSelectionParams = {
     selectedTileRef: RefObject<TileCoord | null>;
     cursorAnimStartRef: RefObject<number>;
     cursorLoop: AnimationLoopController;
-    terrain_grid: SectorTerrainData['terrain_grid'];
+    terrainGrid: SectorTerrainData['terrainGrid'];
     onSelect?: OnSelectTile;
     renderOverlay?: () => void;
 };
@@ -29,7 +29,7 @@ function isSameTile(a: TileCoord | null, b: TileCoord | null): boolean {
 }
 
 export function useTileSelection(params: TileSelectionParams): TileSelectionResult {
-    const { selectedCoord, selectedTileRef, cursorAnimStartRef, cursorLoop, terrain_grid, onSelect, renderOverlay } =
+    const { selectedCoord, selectedTileRef, cursorAnimStartRef, cursorLoop, terrainGrid, onSelect, renderOverlay } =
         params;
 
     // 外部（GameSession）で選択が変わったときだけカーソル表示を合わせる。確定操作で ref は更新済みなので二重に開始しない
@@ -50,13 +50,13 @@ export function useTileSelection(params: TileSelectionParams): TileSelectionResu
             selectedTileRef.current = tile;
 
             // セルが取得できない場合は通知しない
-            const cell = terrain_grid[tile.y]?.[tile.x];
+            const cell = terrainGrid[tile.y]?.[tile.x];
             if (cell) onSelect?.({ coord: tile, cell });
 
             cursorAnimStartRef.current = performance.now();
             cursorLoop.start();
         },
-        [selectedTileRef, cursorAnimStartRef, cursorLoop, terrain_grid, onSelect]
+        [selectedTileRef, cursorAnimStartRef, cursorLoop, terrainGrid, onSelect]
     );
 
     const clearSelection = useCallback(() => {

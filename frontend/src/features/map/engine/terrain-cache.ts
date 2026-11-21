@@ -5,11 +5,11 @@ import type { BuildTerrainCacheParams, ResolvedMapSettings, TerrainCache } from 
 
 export function buildTerrainCache(params: BuildTerrainCacheParams): TerrainCache {
     const { sector, settings, images } = params;
-    const { map_width, map_height, terrain_grid } = sector;
+    const { mapWidth, mapHeight, terrainGrid } = sector;
     const { theme, renderOptions, tileSize: baseTileSize } = settings.view;
 
-    const width = (map_width + 0.5) * baseTileSize;
-    const height = map_height * baseTileSize;
+    const width = (mapWidth + 0.5) * baseTileSize;
+    const height = mapHeight * baseTileSize;
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -24,9 +24,9 @@ export function buildTerrainCache(params: BuildTerrainCacheParams): TerrainCache
     const tileSize = baseTileSize;
     const renderSize = calcTileRenderSize(tileSize, renderOptions);
 
-    for (let y = 0; y < map_height; y++) {
-        for (let x = 0; x < map_width; x++) {
-            const terrain = terrain_grid[y]?.[x];
+    for (let y = 0; y < mapHeight; y++) {
+        for (let x = 0; x < mapWidth; x++) {
+            const terrain = terrainGrid[y]?.[x];
             const imgSrc = terrain ? settings.images[terrain.type] : undefined;
             const img = imgSrc ? images.get(imgSrc) : undefined;
 
@@ -53,5 +53,5 @@ export function getTerrainCacheKey(
     settings: ResolvedMapSettings,
     images: ReadonlyMap<string, HTMLImageElement>
 ): string {
-    return `${sector.map_width}x${sector.map_height}:${Object.keys(settings.images).join(',')}:${images.size}`;
+    return `${sector.mapWidth}x${sector.mapHeight}:${Object.keys(settings.images).join(',')}:${images.size}`;
 }

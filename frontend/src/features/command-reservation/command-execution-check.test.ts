@@ -4,10 +4,10 @@ import type { CommandDefinition } from './command-definition-types';
 import type { SectorData } from '@/shared/terrain-types';
 
 const baseSector: SectorData = {
-    sector_id: 1,
-    map_width: 2,
-    map_height: 2,
-    terrain_grid: [
+    sectorId: 1,
+    mapWidth: 2,
+    mapHeight: 2,
+    terrainGrid: [
         [{ type: 'sea' }, { type: 'plains' }],
         [{ type: 'wasteland' }, { type: 'mountain' }],
     ],

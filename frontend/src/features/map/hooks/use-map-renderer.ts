@@ -49,7 +49,7 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
         sector,
         settings,
     } = params;
-    const { map_width, map_height } = sector;
+    const { mapWidth, mapHeight } = sector;
     const { renderOptions, tileSize: baseTileSize } = settings.view;
 
     const cacheRef = useRef<TerrainCache | null>(null);
@@ -113,15 +113,15 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
             viewRef.current,
             width,
             height,
-            map_width,
-            map_height,
+            mapWidth,
+            mapHeight,
             hoverFadeAlpha,
             settings.hoverGrid,
             baseTileSize
         );
 
         // 12×12 グリッドの外枠を囲む境界ライン（グロー付き実線・パン/ズーム追従）
-        drawBoundaryLine(ctx, viewRef.current, map_width, map_height, baseTileSize, settings.boundaryLine);
+        drawBoundaryLine(ctx, viewRef.current, mapWidth, mapHeight, baseTileSize, settings.boundaryLine);
 
         // 選択カーソル（2秒周期のパルス付き角ブラケット）
         if (selectedTileRef.current) {
@@ -140,8 +140,8 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
             viewRef.current,
             width,
             height,
-            map_width,
-            map_height,
+            mapWidth,
+            mapHeight,
             baseTileSize,
             selectedTileRef.current,
             settings.label
@@ -154,8 +154,8 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
         hoverStateRef,
         hoverFadeStartRef,
         cursorAnimStartRef,
-        map_width,
-        map_height,
+        mapWidth,
+        mapHeight,
         baseTileSize,
         renderOptions,
         settings.hoverGrid,

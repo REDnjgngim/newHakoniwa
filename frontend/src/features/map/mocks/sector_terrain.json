@@ -1,8 +1,8 @@
 {
-    "sector_id": 1,
-    "map_width": 12,
-    "map_height": 12,
-    "terrain_grid": [
+    "sectorId": 1,
+    "mapWidth": 12,
+    "mapHeight": 12,
+    "terrainGrid": [
         [
             { "type": "sea" },
             { "type": "sea" },
@@ -79,7 +79,7 @@
             { "type": "plains" },
             { "type": "plains" },
             { "type": "plains" },
-            { "type": "wasteland", "has_impact_mark": false },
+            { "type": "wasteland", "hasImpactMark": false },
             { "type": "plains" },
             { "type": "shallow" },
             { "type": "sea" },
@@ -92,8 +92,8 @@
             { "type": "sea" },
             { "type": "shallow" },
             { "type": "plains" },
-            { "type": "wasteland", "has_impact_mark": true },
-            { "type": "wasteland", "has_impact_mark": false },
+            { "type": "wasteland", "hasImpactMark": true },
+            { "type": "wasteland", "hasImpactMark": false },
             { "type": "plains" },
             { "type": "shallow" },
             { "type": "sea" },

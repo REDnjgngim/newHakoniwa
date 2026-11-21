@@ -27,10 +27,10 @@ function SessionHarness() {
 }
 
 const testSector: SectorData = {
-    sector_id: 1,
-    map_width: 2,
-    map_height: 1,
-    terrain_grid: [[{ type: 'sea' }, { type: 'plains' }]],
+    sectorId: 1,
+    mapWidth: 2,
+    mapHeight: 1,
+    terrainGrid: [[{ type: 'sea' }, { type: 'plains' }]],
     objects: [],
     units: [],
 };

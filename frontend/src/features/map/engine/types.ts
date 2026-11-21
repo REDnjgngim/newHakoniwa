@@ -265,7 +265,7 @@ export type AnimationLoopController = {
     isRunning: () => boolean;
 };
 export type UseTerrainBubbleParams = {
-    terrain_grid: SectorTerrainData['terrain_grid'];
+    terrainGrid: SectorTerrainData['terrainGrid'];
     viewRef: RefObject<ViewState>;
     baseTileSize: number;
     fadeOutDelayMs?: number;

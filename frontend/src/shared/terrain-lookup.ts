@@ -11,8 +11,8 @@ import type {
 export function getTerrainCellAt(sector: SectorTerrainData, coordinate?: Coordinate): TerrainCell | undefined {
     if (!coordinate) return undefined;
     if (coordinate.x < 0 || coordinate.y < 0) return undefined;
-    if (coordinate.x >= sector.map_width || coordinate.y >= sector.map_height) return undefined;
-    return sector.terrain_grid[coordinate.y]?.[coordinate.x];
+    if (coordinate.x >= sector.mapWidth || coordinate.y >= sector.mapHeight) return undefined;
+    return sector.terrainGrid[coordinate.y]?.[coordinate.x];
 }
 
 /** コマンド座標に対応する地形種別を取得する（範囲外は undefined） */

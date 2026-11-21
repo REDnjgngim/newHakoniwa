@@ -25,7 +25,7 @@ export type TerrainDisplay = {
 
 export type TerrainCell = {
     type: TerrainType;
-    has_impact_mark?: boolean;
+    hasImpactMark?: boolean;
 };
 
 export type LayerDefinition = {
@@ -54,10 +54,10 @@ export type Unit = {
 };
 
 export type SectorData = {
-    sector_id: number;
-    map_width: number;
-    map_height: number;
-    terrain_grid: TerrainCell[][];
+    sectorId: number;
+    mapWidth: number;
+    mapHeight: number;
+    terrainGrid: TerrainCell[][];
     objects: MapObject[];
     units: Unit[];
     /** このセクター（マップ）で有効なレイヤー一覧 */

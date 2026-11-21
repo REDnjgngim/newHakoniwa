@@ -18,7 +18,7 @@ function toTerrainType(value: string): string {
 
 export const sectorTerrain: SectorTerrainData = {
     ...terrainDataJson,
-    terrain_grid: terrainDataJson.terrain_grid.map((row) =>
+    terrainGrid: terrainDataJson.terrainGrid.map((row) =>
         row.map((cell) => ({ ...cell, type: toTerrainType(cell.type) }))
     ),
     objects: [],

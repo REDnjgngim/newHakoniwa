@@ -10,7 +10,7 @@ import type {
 import { tileToPixel } from '../engine/geometry';
 
 export function useTerrainBubble({
-    terrain_grid,
+    terrainGrid,
     viewRef,
     baseTileSize,
     fadeOutDelayMs = 150,
@@ -40,11 +40,11 @@ export function useTerrainBubble({
                 setTarget(null);
                 return;
             }
-            const terrainCell = terrain_grid[cell.y]?.[cell.x];
+            const terrainCell = terrainGrid[cell.y]?.[cell.x];
             if (!terrainCell) return;
             setTarget({ selection: { coord: cell, cell: terrainCell }, anchor: toAnchor(cell) });
         },
-        [terrain_grid, toAnchor]
+        [terrainGrid, toAnchor]
     );
 
     // パン・ズーム中は毎フレーム再描画せず、操作が落ち着いてから位置を合わせ直す

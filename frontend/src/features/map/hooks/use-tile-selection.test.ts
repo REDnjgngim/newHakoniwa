@@ -12,7 +12,7 @@ function createCursorLoop(): AnimationLoopController {
 }
 
 describe('useTileSelection', () => {
-    const terrain_grid: SectorTerrainData['terrain_grid'] = [
+    const terrainGrid: SectorTerrainData['terrainGrid'] = [
         [{ type: 'sea' }, { type: 'plains' }],
         [{ type: 'sea' }, { type: 'mountain' }],
     ];
@@ -28,7 +28,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
             })
         );
@@ -48,7 +48,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
                 renderOverlay,
             })
@@ -74,7 +74,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
                 renderOverlay,
             })
@@ -101,7 +101,7 @@ describe('useTileSelection', () => {
                     selectedTileRef,
                     cursorAnimStartRef,
                     cursorLoop,
-                    terrain_grid,
+                    terrainGrid,
                     onSelect,
                     renderOverlay,
                 }),
