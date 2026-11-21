@@ -11,6 +11,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28.0",
+    "pyright>=1.1.390",
     "pytest>=8.3.0",
     "ruff>=0.8.0",
 ]
@@ -36,3 +37,10 @@ select = [
 ignore = [
   "B008",     # FastAPI の Depends(...) を引数の初期値に書くため、誤検知になる
 ]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["app", "tests"]
