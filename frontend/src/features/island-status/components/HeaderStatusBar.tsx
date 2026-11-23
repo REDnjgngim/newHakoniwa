@@ -1,5 +1,7 @@
-import type { HeaderStatusBarProps } from '../types';
+import { useEffect, useState } from 'react';
+import { formatRemainingTime } from '@/shared/period-countdown';
 import { useSessionState } from '@/shared/use-session-state';
+import type { HeaderStatusBarProps } from '../types';
 
 // ============================================================================
 // ヘッダー情報表示領域（島ステータスバー）。
@@ -16,9 +18,18 @@ function formatNumber(value: number): string {
     return value.toLocaleString('en-US');
 }
 
-export function HeaderStatusBar({ status, className = '' }: HeaderStatusBarProps) {
+export function HeaderStatusBar({ status, periodState, className = '' }: HeaderStatusBarProps) {
     const [expanded, setExpanded] = useSessionState(SESSION_KEY, false);
+    const [nowMs, setNowMs] = useState(() => Date.now());
 
+    useEffect(() => {
+        const timerId = setInterval(() => {
+            setNowMs(Date.now());
+        }, 1000);
+        return () => clearInterval(timerId);
+    }, []);
+
+    const remainingTime = formatRemainingTime(periodState.nextTurnAt, nowMs);
     const toggle = () => setExpanded((prev) => !prev);
 
     return (
@@ -32,7 +43,7 @@ export function HeaderStatusBar({ status, className = '' }: HeaderStatusBarProps
                 <div className="flex w-full max-w-full items-start justify-between gap-1 sm:gap-2">
                     {/* 左側: Turn 表示（背景なし・文字だけ浮かせる。ヘッダー幅基準で拡縮） */}
                     <div className="shrink-0 px-0.5 py-1.5 text-[clamp(11px,3.4cqi,14px)] font-bold whitespace-nowrap text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9),0_0_2px_rgba(0,0,0,0.9)] sm:px-1.5">
-                        Turn {formatNumber(status.turn)} ({status.timeToNextTurn})
+                        Turn {formatNumber(periodState.globalTurn)} ({remainingTime})
                     </div>
 
                     {/* 右側: 常時表示のステータスボックス（幅は常時表示のまま固定） */}

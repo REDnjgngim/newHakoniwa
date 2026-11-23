@@ -7,7 +7,7 @@ import { useGameSession } from './features/game-session';
 import { getClassicTerrain } from './rules/classic';
 
 export function App() {
-    const { sectorTerrain, islandStatus, selectedCoordinate, selectTile } = useGameSession();
+    const { sectorTerrain, islandStatus, periodState, selectedCoordinate, selectTile } = useGameSession();
 
     return (
         <InspectorFrame>
@@ -23,7 +23,7 @@ export function App() {
                         {/* 島ステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
-                                <HeaderStatusBar status={islandStatus} />
+                                <HeaderStatusBar status={islandStatus} periodState={periodState} />
                             </div>
                         </div>
                         <HexMapPreview

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { PeriodState } from '@/shared/period-types';
 import type { IslandStatus } from '../island-status/types';
 import type { ReservationCommand } from '../command-reservation/types';
 
@@ -10,6 +11,8 @@ export type GameSessionState = {
     sectorTerrain: SectorTerrainData;
     /** 島ステータス */
     islandStatus: IslandStatus;
+    /** 開催全体の状態 */
+    periodState: PeriodState;
     /** 予約コマンドリスト */
     commands: ReservationCommand[];
 };
@@ -50,5 +53,6 @@ export type GameSessionProviderProps = {
     children: ReactNode;
     initialSector: SectorTerrainData;
     initialIslandStatus: IslandStatus;
+    initialPeriodState?: PeriodState;
     initialCommands?: ReservationCommand[];
 };

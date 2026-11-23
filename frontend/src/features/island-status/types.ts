@@ -1,9 +1,9 @@
+import type { PeriodState } from '@/shared/period-types';
+
 export type IslandStatus = {
     // 島名（所属国名）
     name?: string;
     // 常時表示情報
-    turn: number;
-    timeToNextTurn: string; // 例: "0:45:12"
     rank: number;
     population: number; // 人口（人）
     funds: number; // 資金（億円）
@@ -19,5 +19,6 @@ export type IslandStatus = {
 
 export type HeaderStatusBarProps = {
     status: IslandStatus;
+    periodState: PeriodState;
     className?: string;
 };

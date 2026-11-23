@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { PeriodState } from '@/shared/period-types';
 import type { IslandStatus } from '../island-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
 import { GameSessionContext, GameSessionStateContext, GameSessionActionsContext } from './context';
@@ -10,15 +11,24 @@ import type {
     GameSessionActionsContextValue,
 } from './types';
 
+const DEFAULT_PERIOD_STATE: PeriodState = {
+    realmId: 8520,
+    periodNo: 1,
+    globalTurn: 0,
+    nextTurnAt: '1970-01-01T00:00:00.000Z',
+};
+
 export function GameSessionProvider({
     children,
     initialSector,
     initialIslandStatus,
+    initialPeriodState = DEFAULT_PERIOD_STATE,
     initialCommands = [],
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
     const [sectorTerrain] = useState<SectorTerrainData>(initialSector);
     const [islandStatus] = useState<IslandStatus>(initialIslandStatus);
+    const [periodState] = useState<PeriodState>(initialPeriodState);
 
     const history = useReservationHistory(initialCommands);
 
@@ -31,9 +41,10 @@ export function GameSessionProvider({
             selectedCoordinate,
             sectorTerrain,
             islandStatus,
+            periodState,
             commands: history.commands,
         }),
-        [selectedCoordinate, sectorTerrain, islandStatus, history.commands]
+        [selectedCoordinate, sectorTerrain, islandStatus, periodState, history.commands]
     );
 
     const actionsValue: GameSessionActionsContextValue = useMemo(

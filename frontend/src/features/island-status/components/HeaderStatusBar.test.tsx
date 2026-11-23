@@ -1,10 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import type { PeriodState } from '@/shared/period-types';
 import { HeaderStatusBar } from './HeaderStatusBar';
 import type { IslandStatus } from '../types';
 
 const status: IslandStatus = {
-    turn: 5,
-    timeToNextTurn: '0:45:12',
     rank: 3,
     population: 1000,
     funds: 2000,
@@ -16,24 +15,60 @@ const status: IslandStatus = {
     unemployed: 2,
 };
 
-describe('HeaderStatusBar', () => {
-    beforeEach(() => sessionStorage.clear());
+const periodState: PeriodState = {
+    realmId: 8520,
+    periodNo: 1,
+    globalTurn: 5,
+    nextTurnAt: '2026-11-23T12:45:12.000Z',
+};
 
-    it('Turn/順位/人口/資金/食料を表示', () => {
-        render(<HeaderStatusBar status={status} />);
-        expect(screen.getByText(/Turn 5/)).toBeInTheDocument();
+describe('HeaderStatusBar', () => {
+    beforeEach(() => {
+        sessionStorage.clear();
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-23T12:00:00.000Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('Turn/残り時間/順位/人口/資金/食料を表示', () => {
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
+        expect(screen.getByText('Turn 5 (0:45:12)')).toBeInTheDocument();
         expect(screen.getByText(/3位/)).toBeInTheDocument();
     });
 
+    it('1秒ごとに残り時間をリアルタイム更新し、0:00:00 未満にならない', () => {
+        const shortPeriod: PeriodState = {
+            realmId: 8520,
+            periodNo: 1,
+            globalTurn: 5,
+            nextTurnAt: '2026-11-23T12:00:02.000Z',
+        };
+        render(<HeaderStatusBar status={status} periodState={shortPeriod} />);
+        expect(screen.getByText('Turn 5 (0:00:02)')).toBeInTheDocument();
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+        expect(screen.getByText('Turn 5 (0:00:01)')).toBeInTheDocument();
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+        expect(screen.getByText('Turn 5 (0:00:00)')).toBeInTheDocument();
+    });
+
     it('クリックで展開/折りたたみ', () => {
-        render(<HeaderStatusBar status={status} />);
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
         const box = screen.getByRole('button');
         fireEvent.click(box);
         expect(box.getAttribute('aria-expanded')).toBe('true');
     });
 
     it('Enter/Space でトグル', () => {
-        render(<HeaderStatusBar status={status} />);
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
         const box = screen.getByRole('button');
         fireEvent.keyDown(box, { key: 'Enter' });
         expect(box.getAttribute('aria-expanded')).toBe('true');
@@ -43,7 +78,7 @@ describe('HeaderStatusBar', () => {
 
     it('sessionStorage 復帰', () => {
         sessionStorage.setItem('header-status-bar:expanded', 'true');
-        render(<HeaderStatusBar status={status} />);
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
         const box = screen.getByRole('button');
         expect(box.getAttribute('aria-expanded')).toBe('true');
     });

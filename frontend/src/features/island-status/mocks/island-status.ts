@@ -1,3 +1,4 @@
+import type { PeriodState } from '@/shared/period-types';
 import type { IslandStatus } from '../types';
 
 // ============================================================================
@@ -5,10 +6,15 @@ import type { IslandStatus } from '../types';
 // issue-004 の仕様書に記載されたサンプル数値を網羅する。
 // ============================================================================
 
+export const mockPeriodState: PeriodState = {
+    realmId: 8520,
+    periodNo: 1,
+    globalTurn: 12345,
+    nextTurnAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+};
+
 export const mockIslandStatus: IslandStatus = {
     name: 'Nepthune島',
-    turn: 12345,
-    timeToNextTurn: '0:45:12',
     rank: 1,
     population: 90000,
     funds: 9999,
