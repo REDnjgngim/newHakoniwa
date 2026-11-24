@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.realms.classic.router import router as classic_router
+
 
 def create_app() -> FastAPI:
     """FastAPI アプリケーションを生成する。"""
@@ -20,6 +22,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(classic_router)
 
     @application.get("/api/health")
     def health_check() -> dict[str, str]:
