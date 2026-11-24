@@ -24,6 +24,7 @@ export function GameSessionProvider({
     initialIslandStatus,
     initialPeriodState = DEFAULT_PERIOD_STATE,
     initialCommands = [],
+    onSaveCommands,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
     const [sectorTerrain] = useState<SectorTerrainData>(initialSector);
@@ -31,10 +32,16 @@ export function GameSessionProvider({
     const [periodState] = useState<PeriodState>(initialPeriodState);
 
     const history = useReservationHistory(initialCommands);
+    const { commands, markSaved } = history;
 
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
     }, []);
+
+    const saveCommands = useCallback(async () => {
+        await onSaveCommands?.(commands);
+        markSaved();
+    }, [onSaveCommands, commands, markSaved]);
 
     const stateValue: GameSessionStateContextValue = useMemo(
         () => ({
@@ -61,6 +68,7 @@ export function GameSessionProvider({
             canRedo: history.canRedo,
             isDirty: history.isDirty,
             markSaved: history.markSaved,
+            saveCommands,
             resetCommands: history.resetCommands,
         }),
         [
@@ -76,6 +84,7 @@ export function GameSessionProvider({
             history.canRedo,
             history.isDirty,
             history.markSaved,
+            saveCommands,
             history.resetCommands,
         ]
     );

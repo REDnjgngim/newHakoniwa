@@ -41,6 +41,8 @@ export type GameSessionActions = {
     isDirty: boolean;
     /** 保存済みマーク */
     markSaved: () => void;
+    /** 予約コマンドを保存する */
+    saveCommands: () => Promise<void>;
     /** コマンドリセット */
     resetCommands: (newCommands: ReservationCommand[]) => void;
 };
@@ -55,4 +57,5 @@ export type GameSessionProviderProps = {
     initialIslandStatus: IslandStatus;
     initialPeriodState?: PeriodState;
     initialCommands?: ReservationCommand[];
+    onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;
 };
