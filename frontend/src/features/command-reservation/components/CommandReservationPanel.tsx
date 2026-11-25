@@ -24,7 +24,7 @@ export type CommandReservationPanelViewProps = {
 
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
     const { commands, sectorTerrain } = useGameSessionState();
-    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, markSaved } =
+    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, saveCommands } =
         useGameSessionActions();
     // タブ選択状態（デフォルト「予約」）
     const [activeTab, setActiveTab] = useState<TabType>('reservation');
@@ -74,11 +74,15 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
     }, [commands]);
 
     // 予約登録 [予約登録]
-    const handleSubmit = useCallback(() => {
-        markSaved();
-        setToastMessage('予約を登録しました');
-        setIsToastVisible(true);
-    }, [markSaved]);
+    const handleSubmit = useCallback(async () => {
+        try {
+            await saveCommands();
+            setToastMessage('予約を登録しました');
+            setIsToastVisible(true);
+        } catch {
+            // エラーUI
+        }
+    }, [saveCommands]);
 
     return (
         <BottomSheetContainer>
@@ -113,7 +117,9 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         onUndo={undo}
                         onRedo={redo}
                         onToggleAllAccordion={handleToggleAll}
-                        onSubmit={handleSubmit}
+                        onSubmit={() => {
+                            void handleSubmit();
+                        }}
                     />
                 </>
             ) : activeTab === 'log' ? (
