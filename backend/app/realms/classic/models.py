@@ -4,14 +4,34 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Dialect,
     ForeignKey,
     Integer,
     String,
+    TypeDecorator,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
+from app.realms.classic.masters import CommandType
+
+
+class _CommandTypeColumn(TypeDecorator[CommandType]):
+    """DB の文字列カラムと CommandType(StrEnum) を相互変換する型。"""
+
+    impl = String(16)
+    cache_ok = True
+
+    def process_bind_param(self, value: CommandType | str | None, dialect: Dialect) -> str | None:
+        if value is None:
+            return None
+        return CommandType(value).value
+
+    def process_result_value(self, value: str | None, dialect: Dialect) -> CommandType | None:
+        if value is None:
+            return None
+        return CommandType(value)
 
 
 class ClassicTerrainMaster(Base):
@@ -41,7 +61,7 @@ class ClassicCommandMaster(Base):
 
     command_code: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
-    command_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    command_type: Mapped[CommandType] = mapped_column(_CommandTypeColumn(), nullable=False)
     has_coordinate: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 

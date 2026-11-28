@@ -1,4 +1,12 @@
-from typing import Literal, TypedDict
+from enum import StrEnum
+from typing import TypedDict
+
+
+class CommandType(StrEnum):
+    """コマンド種別。"""
+
+    NORMAL = "normal"
+    FAST = "fast"
 
 
 class TerrainMasterSeed(TypedDict):
@@ -22,7 +30,7 @@ class CommandMasterSeed(TypedDict):
 
     command_code: str
     name: str
-    command_type: Literal["normal", "fast"]
+    command_type: CommandType
     has_coordinate: bool
 
 
@@ -47,61 +55,61 @@ COMMAND_MASTERS: tuple[CommandMasterSeed, ...] = (
     {
         "command_code": "LEVELING",
         "name": "整地",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "LEVELING_FAST",
         "name": "地ならし",
-        "command_type": "fast",
+        "command_type": CommandType.FAST,
         "has_coordinate": True,
     },
     {
         "command_code": "RECLAIM",
         "name": "埋め立て",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "EXCAVATION",
         "name": "掘削",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "FORESTRY",
         "name": "植林",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "FARM",
         "name": "農場整備",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "MINE",
         "name": "採掘場整備",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "MISSILE_NORMAL",
         "name": "通常ミサイル",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": True,
     },
     {
         "command_code": "RECRUIT",
         "name": "誘致活動",
-        "command_type": "normal",
+        "command_type": CommandType.NORMAL,
         "has_coordinate": False,
     },
     {
         "command_code": "EXPORT_FOOD",
         "name": "食料輸出",
-        "command_type": "fast",
+        "command_type": CommandType.FAST,
         "has_coordinate": False,
     },
 )

@@ -1,0 +1,277 @@
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.realms.classic.config import CLASSIC_REALM_ID
+from app.realms.classic.models import ClassicLayerMaster, ClassicSector
+
+
+def _command_payload(
+    command_id: str,
+    command_code: str = "LEVELING",
+    coordinate: dict[str, int] | None = None,
+    *,
+    name: str = "クライアント指定の仮名称",
+    command_type: str = "fast",
+    summary_text: str | None = None,
+    params: dict[str, bool | int | float | str] | None = None,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "id": command_id,
+        "commandCode": command_code,
+        "commandType": command_type,
+        "name": name,
+        "estimatedTurn": 1,
+        "estimatedFundsDelta": -100,
+    }
+    if coordinate is not None:
+        payload["coordinate"] = coordinate
+    if summary_text is not None:
+        payload["summaryText"] = summary_text
+    if params is not None:
+        payload["params"] = params
+    return payload
+
+
+def test_get_period_state_returns_200_and_404_cases(seeded_client: TestClient) -> None:
+    """開催状態取得の正常系と 404 系（存在しない period / realm 違い）を確認する。"""
+    response = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/1")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["realmId"] == CLASSIC_REALM_ID
+    assert body["periodNo"] == 1
+    assert isinstance(body["globalTurn"], int)
+    assert isinstance(body["nextTurnAt"], str)
+
+    missing_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/999")
+    assert missing_period.status_code == 404
+
+    wrong_realm = seeded_client.get("/api/realms/9999/periods/1")
+    assert wrong_realm.status_code == 404
+
+
+def test_get_sector_overview_returns_status_and_excludes_none(
+    seeded_client: TestClient,
+) -> None:
+    """セクター取得で status が返り、404 系や None 項目除外が機能することを確認する。"""
+    response = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sectorId"] == 1
+    assert body["status"]["name"] == "Nepthune島"
+    assert body["commands"] == []
+
+    missing_sector = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999")
+    assert missing_sector.status_code == 404
+
+    wrong_realm = seeded_client.get("/api/realms/9999/sectors/1")
+    assert wrong_realm.status_code == 404
+
+
+def test_get_sector_map_returns_camel_case_and_ordered_layers(
+    seeded_client: TestClient,
+    seeded_db: Session,
+) -> None:
+    """マップ取得で terrainGrid が camelCase になり、layers が order 順になることを確認する。"""
+    sector = seeded_db.get(ClassicSector, 1)
+    assert sector is not None
+    updated_grid = [row[:] for row in sector.terrain_grid]
+    updated_grid[0][0] = {"type": "plains", "has_impact_mark": True}
+    sector.terrain_grid = updated_grid
+    seeded_db.add(
+        ClassicLayerMaster(
+            layer_id=5,
+            name="地下",
+            category="underground",
+            display_order=5,
+        )
+    )
+    seeded_db.commit()
+
+    response = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sectorId"] == 1
+    assert body["mapWidth"] == 12
+    assert body["mapHeight"] == 12
+
+    first_cell = body["terrainGrid"][0][0]
+    assert first_cell["type"] == "plains"
+    assert first_cell["hasImpactMark"] is True
+    assert "has_impact_mark" not in first_cell
+
+    layers = body["layers"]
+    assert [layer["order"] for layer in layers] == sorted(layer["order"] for layer in layers)
+    assert [layer["id"] for layer in layers] == [5, 10]
+
+    missing_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999/map")
+    assert missing_map.status_code == 404
+
+    wrong_realm = seeded_client.get("/api/realms/9999/sectors/1/map")
+    assert wrong_realm.status_code == 404
+
+
+def test_put_and_get_commands_preserve_order_master_fields_and_clear(
+    seeded_client: TestClient,
+) -> None:
+    """予約保存・取得で順序・マスタ補完・None 除外・空配列全削除が正しく動くことを確認する。"""
+    payload = {
+        "commands": [
+            _command_payload(
+                "cmd-2",
+                "RECRUIT",
+                coordinate=None,
+                name="偽のコマンド名",
+                command_type="fast",
+            ),
+            _command_payload(
+                "cmd-1",
+                "LEVELING_FAST",
+                coordinate={"x": 2, "y": 3},
+                name="別の偽名",
+                command_type="normal",
+                summary_text="(2,3) へ地ならし",
+                params={"target": "plains"},
+            ),
+        ]
+    }
+    put_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=payload,
+    )
+    assert put_response.status_code == 200
+    saved = put_response.json()["commands"]
+    assert [cmd["id"] for cmd in saved] == ["cmd-2", "cmd-1"]
+    assert saved[0]["name"] == "誘致活動"
+    assert saved[0]["commandType"] == "normal"
+    assert "coordinate" not in saved[0]
+    assert "summaryText" not in saved[0]
+    assert "params" not in saved[0]
+    assert saved[1]["name"] == "地ならし"
+    assert saved[1]["commandType"] == "fast"
+    assert saved[1]["coordinate"] == {"x": 2, "y": 3}
+
+    get_response = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1")
+    assert get_response.status_code == 200
+    assert get_response.json()["commands"] == saved
+
+    clear_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json={"commands": []},
+    )
+    assert clear_response.status_code == 200
+    assert clear_response.json() == {"commands": []}
+
+    after_clear = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1")
+    assert after_clear.status_code == 200
+    assert after_clear.json()["commands"] == []
+
+
+def test_put_commands_validation_error_format_and_rollback(
+    seeded_client: TestClient,
+) -> None:
+    """検証エラー時の 422 detail 形式と、既存予約のロールバック保持を確認する。"""
+    initial_payload = {
+        "commands": [
+            _command_payload("keep-1", "RECRUIT"),
+        ]
+    }
+    initial_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=initial_payload,
+    )
+    assert initial_response.status_code == 200
+
+    invalid_payload = {
+        "commands": [
+            _command_payload("new-1", "RECRUIT"),
+            _command_payload("new-2", "LEVELING", coordinate={"x": 99, "y": 0}),
+        ]
+    }
+    error_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=invalid_payload,
+    )
+    assert error_response.status_code == 422
+    detail = error_response.json()["detail"]
+    assert detail["code"] == "COORDINATE_OUT_OF_RANGE"
+    assert isinstance(detail["message"], str)
+    assert detail["index"] == 1
+
+    after_error = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1")
+    assert after_error.status_code == 200
+    assert [cmd["id"] for cmd in after_error.json()["commands"]] == ["keep-1"]
+
+    missing_sector = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/999/commands",
+        json={"commands": []},
+    )
+    assert missing_sector.status_code == 404
+
+    wrong_realm = seeded_client.put(
+        "/api/realms/9999/sectors/1/commands",
+        json={"commands": []},
+    )
+    assert wrong_realm.status_code == 404
+
+
+def test_put_commands_accepts_input_without_name_and_command_type(
+    seeded_client: TestClient,
+) -> None:
+    """name / commandType を省略した入力でも保存でき、マスタ由来の値が返ることを確認する。"""
+    payload = {
+        "commands": [
+            {
+                "id": "omit-fields-1",
+                "commandCode": "LEVELING_FAST",
+                "coordinate": {"x": 1, "y": 2},
+                "estimatedTurn": 1,
+                "estimatedFundsDelta": -100,
+            }
+        ]
+    }
+    response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=payload,
+    )
+    assert response.status_code == 200
+    saved = response.json()["commands"]
+    assert len(saved) == 1
+    assert saved[0]["id"] == "omit-fields-1"
+    assert saved[0]["name"] == "地ならし"
+    assert saved[0]["commandType"] == "fast"
+
+
+def test_put_commands_rejects_exceeding_max_length(seeded_client: TestClient) -> None:
+    """id や summaryText が DB 列長の上限を超える場合に 422 が返ることを確認する。"""
+    too_long_id_payload = {
+        "commands": [
+            {
+                "id": "a" * 65,
+                "commandCode": "RECRUIT",
+                "estimatedTurn": 1,
+                "estimatedFundsDelta": -100,
+            }
+        ]
+    }
+    id_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=too_long_id_payload,
+    )
+    assert id_response.status_code == 422
+
+    too_long_summary_payload = {
+        "commands": [
+            {
+                "id": "valid-id",
+                "commandCode": "RECRUIT",
+                "summaryText": "x" * 256,
+                "estimatedTurn": 1,
+                "estimatedFundsDelta": -100,
+            }
+        ]
+    }
+    summary_response = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=too_long_summary_payload,
+    )
+    assert summary_response.status_code == 422

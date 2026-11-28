@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.api.exception_handlers import register_exception_handlers
 from app.realms.classic.router import router as classic_router
 
 
@@ -10,6 +11,7 @@ def create_app() -> FastAPI:
         title="newHakoniwa Backend",
         version="0.1.0",
     )
+    register_exception_handlers(application)
 
     # ローカル開発時にフロントエンド（Vite）からのアクセスを許可する
     application.add_middleware(

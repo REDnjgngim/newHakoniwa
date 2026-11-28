@@ -37,10 +37,6 @@ select = [
   "ASYNC",    # async まわりの落とし穴
 ]
 
-ignore = [
-  "B008",     # FastAPI の Depends(...) を引数の初期値に書くため、誤検知になる
-]
-
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"

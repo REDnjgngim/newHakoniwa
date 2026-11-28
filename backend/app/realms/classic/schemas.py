@@ -1,9 +1,10 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AfterValidator, ConfigDict, Field
 
 from app.core.api.schemas import CamelModel
+from app.realms.classic.masters import CommandType
 
 
 class PeriodStateResponse(CamelModel):
@@ -65,19 +66,35 @@ class SectorStatusSchema(CamelModel):
     unemployed: int
 
 
-class ReservationCommandSchema(CamelModel):
-    """予約コマンド項目。"""
+class ReservationCommandInput(CamelModel):
+    """予約コマンドの入力項目。"""
 
-    id: str
-    command_code: str
-    command_type: Literal["normal", "fast"]
-    name: str
+    # 既存フロントからの余剰フィールド（name / commandType）を後方互換のため無視する
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(max_length=64)
+    command_code: str = Field(max_length=64)
     coordinate: CoordinateSchema | None = None
-    summary_text: str | None = None
+    summary_text: str | None = Field(default=None, max_length=255)
     estimated_turn: int
     estimated_funds_delta: int
     # bool は int のサブクラスのため、先に bool を評価させて型が潰れるのを防ぐ
     params: dict[str, bool | int | float | str] | None = None
+
+
+def _normalize_command_type(value: CommandType | str) -> CommandType:
+    return CommandType(value)
+
+
+class ReservationCommandSchema(ReservationCommandInput):
+    """予約コマンドの出力項目（マスタ情報を補完済み）。"""
+
+    # 既存テスト互換のため文字列リテラルも受け入れ、CommandType へ正規化する
+    command_type: Annotated[
+        CommandType | Literal["normal", "fast"],
+        AfterValidator(_normalize_command_type),
+    ]
+    name: str
 
 
 class SectorOverviewResponse(CamelModel):
@@ -91,7 +108,7 @@ class SectorOverviewResponse(CamelModel):
 class SaveCommandsRequest(CamelModel):
     """予約コマンド一括保存リクエスト。"""
 
-    commands: list[ReservationCommandSchema]
+    commands: list[ReservationCommandInput]
 
 
 class SaveCommandsResponse(CamelModel):

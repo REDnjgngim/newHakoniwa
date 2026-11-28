@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.realms.classic.schemas import ReservationCommandSchema
+from app.realms.classic.schemas import ReservationCommandInput
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,7 +14,7 @@ class CommandValidationIssue:
 
 
 def validate_commands(
-    commands: Sequence[ReservationCommandSchema],
+    commands: Sequence[ReservationCommandInput],
     command_has_coordinate: Mapping[str, bool],
     map_width: int,
     map_height: int,
