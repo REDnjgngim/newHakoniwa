@@ -1,5 +1,5 @@
 import type { SectorData } from '@/shared/terrain-types';
-import type { IslandStatus } from '../../island-status/types';
+import type { IslandStatus } from '../../sector-status/types';
 import type { ReservationCommand } from '../../command-reservation/types';
 
 export type PeriodStateResponse = {

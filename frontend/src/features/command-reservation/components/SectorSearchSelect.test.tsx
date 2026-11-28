@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { IslandSearchSelect } from './IslandSearchSelect';
+import { IslandSearchSelect } from './SectorSearchSelect';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 describe('IslandSearchSelect extra', () => {

@@ -7,7 +7,7 @@ import type {
     SliderParamSchema,
     SelectParamSchema,
 } from './command-definition-types';
-import type { IslandSearchOption } from './components/IslandSearchSelect';
+import type { IslandSearchOption } from './components/SectorSearchSelect';
 
 export function resolveDefinition(command: ReservationCommand): CommandDefinition | undefined {
     return getCommandDefinition(command.commandCode);

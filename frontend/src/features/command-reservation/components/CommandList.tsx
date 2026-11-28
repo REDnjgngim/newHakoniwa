@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
 import type { SectorTerrainData } from '@/shared/terrain-types';
-import type { IslandSearchOption } from './IslandSearchSelect';
+import type { IslandSearchOption } from './SectorSearchSelect';
 import { CommandListItem } from './CommandListItem';
 import { CommandDetailEditor } from './CommandDetailEditor';
 import { mapReorderIndicesToIds } from '../command-list-reorder';

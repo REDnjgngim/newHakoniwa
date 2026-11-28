@@ -1,5 +1,5 @@
 import type { CommandDefinition } from './command-definition-types';
-import { CLASSIC_COMMANDS } from '@/rules/classic';
+import { CLASSIC_COMMANDS } from '@/realms/classic';
 
 export const COMMAND_REGISTRY: CommandDefinition[] = CLASSIC_COMMANDS;
 

@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { sectorTerrain } from './features/map/mocks/sector-terrain';
-import { mockIslandStatus, mockPeriodState } from './features/island-status/mocks/island-status';
+import { mockIslandStatus, mockPeriodState } from './features/sector-status/mocks/sector-status';
 import { mockReservationCommands } from './features/command-reservation/mocks/command-reservation';
 import {
     GameSessionProvider,

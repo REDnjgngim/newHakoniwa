@@ -1,6 +1,6 @@
 import terrainDataJson from './sector_terrain.json';
 import type { SectorTerrainData } from '@/shared/terrain-types';
-import { CLASSIC_TERRAINS } from '@/rules/classic';
+import { CLASSIC_TERRAINS } from '@/realms/classic';
 
 // ============================================================================
 // モックJSONを地形ドメインの型として公開するローダ。

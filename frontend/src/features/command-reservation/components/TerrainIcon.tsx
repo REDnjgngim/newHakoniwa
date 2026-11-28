@@ -1,4 +1,4 @@
-import { getClassicTerrain } from '@/rules/classic';
+import { getClassicTerrain } from '@/realms/classic';
 import { TERRAIN_IMAGE_MAP } from '@/shared/terrain-images';
 import { getTerrainTypeAt } from '@/shared/terrain-lookup';
 import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';

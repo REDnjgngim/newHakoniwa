@@ -1,10 +1,10 @@
-import { HeaderStatusBar } from './features/island-status';
+import { HeaderStatusBar } from './features/sector-status';
 import { HexMapPreview } from './features/map';
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
 import { useGameSession } from './features/game-session';
-import { getClassicTerrain } from './rules/classic';
+import { getClassicTerrain } from './realms/classic';
 
 export function App() {
     const { sectorTerrain, islandStatus, periodState, selectedCoordinate, selectTile } = useGameSession();

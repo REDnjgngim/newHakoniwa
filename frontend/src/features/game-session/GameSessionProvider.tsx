@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
-import type { IslandStatus } from '../island-status/types';
+import type { IslandStatus } from '../sector-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
 import { GameSessionContext, GameSessionStateContext, GameSessionActionsContext } from './context';
 import type {

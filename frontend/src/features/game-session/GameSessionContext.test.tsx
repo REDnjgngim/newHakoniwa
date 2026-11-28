@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { act, render, renderHook } from '@testing-library/react';
 import type { SectorTerrainData } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../command-reservation/types';
-import type { IslandStatus } from '../island-status/types';
+import type { IslandStatus } from '../sector-status/types';
 import { GameSessionProvider } from './GameSessionProvider';
 import { useGameSessionActions, useGameSessionState } from './use-game-session';
 

@@ -1,6 +1,6 @@
 import type { ReservationCommand } from '../types';
-import { IslandSearchSelect } from './IslandSearchSelect';
-import type { IslandSearchOption } from './IslandSearchSelect';
+import { IslandSearchSelect } from './SectorSearchSelect';
+import type { IslandSearchOption } from './SectorSearchSelect';
 import { TerrainIcon } from './TerrainIcon';
 import {
     resolveDefinition,
