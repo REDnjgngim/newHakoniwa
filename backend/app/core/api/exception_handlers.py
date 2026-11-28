@@ -1,32 +1,102 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.api.schemas import ErrorDetailSchema, ErrorResponseSchema
 from app.core.errors import DomainValidationError, NotFoundError
+
+_HTTP_STATUS_CODES: dict[int, str] = {
+    400: "BAD_REQUEST",
+    401: "UNAUTHORIZED",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    409: "CONFLICT",
+    422: "UNPROCESSABLE_ENTITY",
+}
+
+
+def _error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: dict[str, object] | list[object] | None = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    payload = ErrorResponseSchema(
+        error=ErrorDetailSchema(
+            code=code,
+            message=message,
+            details=details,
+        )
+    )
+    return JSONResponse(
+        status_code=status_code,
+        content=payload.model_dump(by_alias=True, exclude_none=True),
+        headers=headers,
+    )
 
 
 def _handle_not_found_error(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, NotFoundError)
-    return JSONResponse(
-        status_code=404,
-        content={"detail": str(exc)},
-    )
+    message = str(exc) or "リソースが見つかりません"
+    return _error_response(status_code=404, code="NOT_FOUND", message=message)
 
 
 def _handle_domain_validation_error(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainValidationError)
-    return JSONResponse(
+    details: dict[str, object] | None = {"index": exc.index} if exc.index is not None else None
+    return _error_response(
         status_code=422,
-        content={
-            "detail": {
-                "code": exc.code,
-                "message": exc.message,
-                "index": exc.index,
-            }
-        },
+        code=exc.code,
+        message=exc.message,
+        details=details,
+    )
+
+
+def _handle_request_validation_error(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)
+    # ctx 等に JSON シリアライズ不可な例外インスタンスが含まれ得るため必要項目のみ抽出する
+    errors: list[dict[str, object]] = [
+        {
+            "loc": list(err.get("loc", ())),
+            "msg": str(err.get("msg", "")),
+            "type": str(err.get("type", "")),
+        }
+        for err in exc.errors()
+    ]
+    return _error_response(
+        status_code=422,
+        code="REQUEST_VALIDATION_ERROR",
+        message="リクエストの形式が不正です",
+        details={"errors": errors},
+    )
+
+
+def _handle_http_exception(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)
+    code = _HTTP_STATUS_CODES.get(exc.status_code, f"HTTP_{exc.status_code}")
+    detail = exc.detail
+    message = detail if isinstance(detail, str) and detail else "HTTPエラーが発生しました"
+
+    details: dict[str, object] | None = None
+    if isinstance(detail, (dict, list)):
+        details = {"detail": detail}
+
+    headers = dict(exc.headers) if exc.headers else None
+    return _error_response(
+        status_code=exc.status_code,
+        code=code,
+        message=message,
+        details=details,
+        headers=headers,
     )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """ドメイン例外を HTTP レスポンスへ変換するハンドラーを登録する。"""
+    """例外を統一エラーレスポンスへ変換するハンドラーを登録する。"""
     app.add_exception_handler(NotFoundError, _handle_not_found_error)
     app.add_exception_handler(DomainValidationError, _handle_domain_validation_error)
+    app.add_exception_handler(RequestValidationError, _handle_request_validation_error)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)

@@ -1,0 +1,831 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "newHakoniwa Backend",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/realms/{realm_id}/periods/{period_no}": {
+      "get": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Get Period State",
+        "description": "開催（period）の状態を返却する。",
+        "operationId": "get_period_state_api_realms__realm_id__periods__period_no__get",
+        "parameters": [
+          {
+            "name": "realm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Realm Id"
+            }
+          },
+          {
+            "name": "period_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Period No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodStateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm_id}/sectors/{sector_id}": {
+      "get": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Get Sector Overview",
+        "description": "セクターのステータスおよび予約コマンド一覧を返却する。",
+        "operationId": "get_sector_overview_api_realms__realm_id__sectors__sector_id__get",
+        "parameters": [
+          {
+            "name": "realm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Realm Id"
+            }
+          },
+          {
+            "name": "sector_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sector Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorOverviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm_id}/sectors/{sector_id}/map": {
+      "get": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Get Sector Map",
+        "description": "セクターのマップ本体を返却する。",
+        "operationId": "get_sector_map_api_realms__realm_id__sectors__sector_id__map_get",
+        "parameters": [
+          {
+            "name": "realm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Realm Id"
+            }
+          },
+          {
+            "name": "sector_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sector Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorMapResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm_id}/sectors/{sector_id}/commands": {
+      "put": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Save Sector Commands",
+        "description": "セクターの予約コマンドを一括保存する。",
+        "operationId": "save_sector_commands_api_realms__realm_id__sectors__sector_id__commands_put",
+        "parameters": [
+          {
+            "name": "realm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Realm Id"
+            }
+          },
+          {
+            "name": "sector_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sector Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCommandsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveCommandsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "疎通確認用エンドポイント。",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Check Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CommandType": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "fast"
+        ],
+        "title": "CommandType",
+        "description": "コマンド種別。"
+      },
+      "CoordinateSchema": {
+        "properties": {
+          "x": {
+            "type": "integer",
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "CoordinateSchema",
+        "description": "マップ上のオフセット座標。"
+      },
+      "ErrorDetailSchema": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetailSchema",
+        "description": "エラー詳細情報。"
+      },
+      "ErrorResponseSchema": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetailSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponseSchema",
+        "description": "全エンドポイント共通のエラーレスポンス。"
+      },
+      "LayerSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "order"
+        ],
+        "title": "LayerSchema",
+        "description": "レイヤー定義情報。"
+      },
+      "PeriodStateResponse": {
+        "properties": {
+          "realmId": {
+            "type": "integer",
+            "title": "Realmid"
+          },
+          "periodNo": {
+            "type": "integer",
+            "title": "Periodno"
+          },
+          "globalTurn": {
+            "type": "integer",
+            "title": "Globalturn"
+          },
+          "nextTurnAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Nextturnat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "realmId",
+          "periodNo",
+          "globalTurn",
+          "nextTurnAt"
+        ],
+        "title": "PeriodStateResponse",
+        "description": "開催（period）の状態レスポンス。"
+      },
+      "ReservationCommandInput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Id"
+          },
+          "commandCode": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Commandcode"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoordinateSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summaryText": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summarytext"
+          },
+          "estimatedTurn": {
+            "type": "integer",
+            "title": "Estimatedturn"
+          },
+          "estimatedFundsDelta": {
+            "type": "integer",
+            "title": "Estimatedfundsdelta"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "commandCode",
+          "estimatedTurn",
+          "estimatedFundsDelta"
+        ],
+        "title": "ReservationCommandInput",
+        "description": "予約コマンドの入力項目。"
+      },
+      "ReservationCommandSchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Id"
+          },
+          "commandCode": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Commandcode"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoordinateSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summaryText": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summarytext"
+          },
+          "estimatedTurn": {
+            "type": "integer",
+            "title": "Estimatedturn"
+          },
+          "estimatedFundsDelta": {
+            "type": "integer",
+            "title": "Estimatedfundsdelta"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "commandType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandType"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "normal",
+                  "fast"
+                ]
+              }
+            ],
+            "title": "Commandtype"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "commandCode",
+          "estimatedTurn",
+          "estimatedFundsDelta",
+          "commandType",
+          "name"
+        ],
+        "title": "ReservationCommandSchema",
+        "description": "予約コマンドの出力項目（マスタ情報を補完済み）。"
+      },
+      "SaveCommandsRequest": {
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationCommandInput"
+            },
+            "type": "array",
+            "title": "Commands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commands"
+        ],
+        "title": "SaveCommandsRequest",
+        "description": "予約コマンド一括保存リクエスト。"
+      },
+      "SaveCommandsResponse": {
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationCommandSchema"
+            },
+            "type": "array",
+            "title": "Commands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commands"
+        ],
+        "title": "SaveCommandsResponse",
+        "description": "予約コマンド一括保存レスポンス。"
+      },
+      "SectorMapResponse": {
+        "properties": {
+          "sectorId": {
+            "type": "integer",
+            "title": "Sectorid"
+          },
+          "mapWidth": {
+            "type": "integer",
+            "title": "Mapwidth"
+          },
+          "mapHeight": {
+            "type": "integer",
+            "title": "Mapheight"
+          },
+          "terrainGrid": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/TerrainCellSchema"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Terraingrid"
+          },
+          "objects": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Objects"
+          },
+          "units": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "layers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LayerSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectorId",
+          "mapWidth",
+          "mapHeight",
+          "terrainGrid"
+        ],
+        "title": "SectorMapResponse",
+        "description": "セクターのマップ本体レスポンス。"
+      },
+      "SectorOverviewResponse": {
+        "properties": {
+          "sectorId": {
+            "type": "integer",
+            "title": "Sectorid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SectorStatusSchema"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationCommandSchema"
+            },
+            "type": "array",
+            "title": "Commands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectorId",
+          "status",
+          "commands"
+        ],
+        "title": "SectorOverviewResponse",
+        "description": "セクターのステータスおよび予約コマンド一覧レスポンス。"
+      },
+      "SectorStatusSchema": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "population": {
+            "type": "integer",
+            "title": "Population"
+          },
+          "funds": {
+            "type": "integer",
+            "title": "Funds"
+          },
+          "food": {
+            "type": "integer",
+            "title": "Food"
+          },
+          "area": {
+            "type": "integer",
+            "title": "Area"
+          },
+          "farm": {
+            "type": "integer",
+            "title": "Farm"
+          },
+          "factory": {
+            "type": "integer",
+            "title": "Factory"
+          },
+          "mine": {
+            "type": "integer",
+            "title": "Mine"
+          },
+          "unemployed": {
+            "type": "integer",
+            "title": "Unemployed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "population",
+          "funds",
+          "food",
+          "area",
+          "farm",
+          "factory",
+          "mine",
+          "unemployed"
+        ],
+        "title": "SectorStatusSchema",
+        "description": "セクター固有ステータス。"
+      },
+      "TerrainCellSchema": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "hasImpactMark": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasimpactmark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "TerrainCellSchema",
+        "description": "地形セル情報。"
+      }
+    }
+  }
+}

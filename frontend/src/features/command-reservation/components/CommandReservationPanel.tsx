@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { ApiError } from '@/shared/api-client';
 import type { ReservationCommand, TabType } from '../types';
 import { useGameSessionState, useGameSessionActions } from '../../game-session';
 import { BottomSheetContainer } from './BottomSheetContainer';
@@ -69,8 +70,18 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
             await saveCommands();
             setToastMessage('予約を登録しました');
             setIsToastVisible(true);
-        } catch {
-            // エラーUI
+        } catch (error) {
+            if (error instanceof ApiError) {
+                console.error('予約コマンドの保存に失敗しました:', {
+                    status: error.status,
+                    code: error.code,
+                    message: error.message,
+                    index: error.index,
+                    details: error.details,
+                });
+            } else {
+                console.error('予約コマンドの保存中に予期しないエラーが発生しました:', error);
+            }
         }
     }, [saveCommands]);
 

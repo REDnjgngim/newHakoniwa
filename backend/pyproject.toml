@@ -42,4 +42,4 @@ pythonVersion = "3.13"
 typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
-include = ["app", "tests"]
+include = ["app", "tests", "scripts"]

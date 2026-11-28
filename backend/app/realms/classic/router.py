@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.core.api.dependencies import AccessibleSectorId, DbSession
+from app.core.api.schemas import COMMON_ERROR_RESPONSES
 from app.core.errors import NotFoundError
 from app.realms.classic import service
 from app.realms.classic.config import CLASSIC_REALM_ID
@@ -23,6 +24,7 @@ router = APIRouter(
     prefix="/api/realms/{realm_id}",
     tags=["classic"],
     dependencies=[Depends(ensure_classic_realm)],
+    responses=COMMON_ERROR_RESPONSES,
 )
 
 

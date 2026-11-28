@@ -44,9 +44,13 @@ def test_get_period_state_returns_200_and_404_cases(seeded_client: TestClient) -
 
     missing_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/999")
     assert missing_period.status_code == 404
+    assert missing_period.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in missing_period.json()["error"]
 
     wrong_realm = seeded_client.get("/api/realms/9999/periods/1")
     assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in wrong_realm.json()["error"]
 
 
 def test_get_sector_overview_returns_status_and_excludes_none(
@@ -62,9 +66,13 @@ def test_get_sector_overview_returns_status_and_excludes_none(
 
     missing_sector = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999")
     assert missing_sector.status_code == 404
+    assert missing_sector.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in missing_sector.json()["error"]
 
     wrong_realm = seeded_client.get("/api/realms/9999/sectors/1")
     assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in wrong_realm.json()["error"]
 
 
 def test_get_sector_map_returns_camel_case_and_ordered_layers(
@@ -105,9 +113,13 @@ def test_get_sector_map_returns_camel_case_and_ordered_layers(
 
     missing_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999/map")
     assert missing_map.status_code == 404
+    assert missing_map.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in missing_map.json()["error"]
 
     wrong_realm = seeded_client.get("/api/realms/9999/sectors/1/map")
     assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in wrong_realm.json()["error"]
 
 
 def test_put_and_get_commands_preserve_order_master_fields_and_clear(
@@ -169,7 +181,7 @@ def test_put_and_get_commands_preserve_order_master_fields_and_clear(
 def test_put_commands_validation_error_format_and_rollback(
     seeded_client: TestClient,
 ) -> None:
-    """検証エラー時の 422 detail 形式と、既存予約のロールバック保持を確認する。"""
+    """検証エラー時の 422 error 形式と、既存予約のロールバック保持を確認する。"""
     initial_payload = {
         "commands": [
             _command_payload("keep-1", "RECRUIT"),
@@ -192,10 +204,10 @@ def test_put_commands_validation_error_format_and_rollback(
         json=invalid_payload,
     )
     assert error_response.status_code == 422
-    detail = error_response.json()["detail"]
-    assert detail["code"] == "COORDINATE_OUT_OF_RANGE"
-    assert isinstance(detail["message"], str)
-    assert detail["index"] == 1
+    error = error_response.json()["error"]
+    assert error["code"] == "COORDINATE_OUT_OF_RANGE"
+    assert isinstance(error["message"], str)
+    assert error["details"] == {"index": 1}
 
     after_error = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1")
     assert after_error.status_code == 200
@@ -206,12 +218,16 @@ def test_put_commands_validation_error_format_and_rollback(
         json={"commands": []},
     )
     assert missing_sector.status_code == 404
+    assert missing_sector.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in missing_sector.json()["error"]
 
     wrong_realm = seeded_client.put(
         "/api/realms/9999/sectors/1/commands",
         json={"commands": []},
     )
     assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in wrong_realm.json()["error"]
 
 
 def test_put_commands_accepts_input_without_name_and_command_type(
@@ -258,6 +274,9 @@ def test_put_commands_rejects_exceeding_max_length(seeded_client: TestClient) ->
         json=too_long_id_payload,
     )
     assert id_response.status_code == 422
+    id_error = id_response.json()["error"]
+    assert id_error["code"] == "REQUEST_VALIDATION_ERROR"
+    assert isinstance(id_error["details"]["errors"], list)
 
     too_long_summary_payload = {
         "commands": [
@@ -275,3 +294,6 @@ def test_put_commands_rejects_exceeding_max_length(seeded_client: TestClient) ->
         json=too_long_summary_payload,
     )
     assert summary_response.status_code == 422
+    summary_error = summary_response.json()["error"]
+    assert summary_error["code"] == "REQUEST_VALIDATION_ERROR"
+    assert isinstance(summary_error["details"]["errors"], list)

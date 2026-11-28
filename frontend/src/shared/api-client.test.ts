@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestJson } from './api-client';
+import { ApiError, requestJson } from './api-client';
 
 describe('requestJson', () => {
     const fetchMock = vi.fn<typeof fetch>();
@@ -78,14 +78,93 @@ describe('requestJson', () => {
         expect(headers.get('X-Custom')).toBe('value');
     });
 
-    it('response.ok が false のときはステータス情報を含む Error を投げる', async () => {
+    it('統一エラー形式を受信したときは ApiError を投げる（details.index あり）', async () => {
         fetchMock.mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    error: {
+                        code: 'COORDINATE_REQUIRED',
+                        message: '座標の指定が必要です',
+                        details: { index: 1 },
+                    },
+                }),
+                {
+                    status: 422,
+                    statusText: 'Unprocessable Entity',
+                }
+            )
+        );
+
+        await expect(requestJson('/api/commands')).rejects.toMatchObject({
+            name: 'ApiError',
+            status: 422,
+            code: 'COORDINATE_REQUIRED',
+            message: '座標の指定が必要です',
+            details: { index: 1 },
+            index: 1,
+        });
+    });
+
+    it('統一エラー形式で details が省略されたときは error.index が undefined になる', async () => {
+        fetchMock.mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    error: {
+                        code: 'NOT_FOUND',
+                        message: 'セクターが見つかりません',
+                    },
+                }),
+                {
+                    status: 404,
+                    statusText: 'Not Found',
+                }
+            )
+        );
+
+        let caught: unknown;
+        try {
+            await requestJson('/api/missing');
+        } catch (error) {
+            caught = error;
+        }
+
+        expect(caught).toBeInstanceOf(ApiError);
+        if (caught instanceof ApiError) {
+            expect(caught.status).toBe(404);
+            expect(caught.code).toBe('NOT_FOUND');
+            expect(caught.message).toBe('セクターが見つかりません');
+            expect(caught.details).toBeUndefined();
+            expect(caught.index).toBeUndefined();
+        }
+    });
+
+    it('旧形式や非 JSON のエラーレスポンスは HTTP_ERROR の ApiError にフォールバックする', async () => {
+        fetchMock.mockResolvedValueOnce(
             new Response(JSON.stringify({ detail: 'not found' }), {
                 status: 404,
                 statusText: 'Not Found',
             })
         );
 
-        await expect(requestJson('/api/missing')).rejects.toThrow('APIリクエストに失敗しました (404 Not Found)');
+        await expect(requestJson('/api/legacy-error')).rejects.toMatchObject({
+            name: 'ApiError',
+            status: 404,
+            code: 'HTTP_ERROR',
+            message: 'APIリクエストに失敗しました (404 Not Found)',
+        });
+
+        fetchMock.mockResolvedValueOnce(
+            new Response('Bad Gateway', {
+                status: 502,
+                statusText: 'Bad Gateway',
+            })
+        );
+
+        await expect(requestJson('/api/proxy-error')).rejects.toMatchObject({
+            name: 'ApiError',
+            status: 502,
+            code: 'HTTP_ERROR',
+            message: 'APIリクエストに失敗しました (502 Bad Gateway)',
+        });
     });
 });
