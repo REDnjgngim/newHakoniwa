@@ -1,6 +1,6 @@
 import type {
     Coordinate,
-    SectorTerrainData,
+    SectorData,
     TerrainCell,
     TerrainDisplay,
     TerrainResolver,
@@ -8,7 +8,7 @@ import type {
 } from './terrain-types';
 
 /** 座標のセルを取得する（範囲外は undefined） */
-export function getTerrainCellAt(sector: SectorTerrainData, coordinate?: Coordinate): TerrainCell | undefined {
+export function getTerrainCellAt(sector: SectorData, coordinate?: Coordinate): TerrainCell | undefined {
     if (!coordinate) return undefined;
     if (coordinate.x < 0 || coordinate.y < 0) return undefined;
     if (coordinate.x >= sector.mapWidth || coordinate.y >= sector.mapHeight) return undefined;
@@ -16,7 +16,7 @@ export function getTerrainCellAt(sector: SectorTerrainData, coordinate?: Coordin
 }
 
 /** コマンド座標に対応する地形種別を取得する（範囲外は undefined） */
-export function getTerrainTypeAt(sector: SectorTerrainData, coordinate?: Coordinate): TerrainType | undefined {
+export function getTerrainTypeAt(sector: SectorData, coordinate?: Coordinate): TerrainType | undefined {
     return getTerrainCellAt(sector, coordinate)?.type;
 }
 

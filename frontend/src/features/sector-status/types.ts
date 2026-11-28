@@ -1,7 +1,7 @@
 import type { PeriodState } from '@/shared/period-types';
 
-export type IslandStatus = {
-    // 島名（所属国名）
+export type SectorStatus = {
+    // セクター名（所属国名）
     name?: string;
     // 常時表示情報
     rank: number;
@@ -18,7 +18,7 @@ export type IslandStatus = {
 };
 
 export type HeaderStatusBarProps = {
-    status: IslandStatus;
+    status: SectorStatus;
     periodState: PeriodState;
     className?: string;
 };

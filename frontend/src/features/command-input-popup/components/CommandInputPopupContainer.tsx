@@ -9,7 +9,7 @@ import type { CommandInputPopupContainerProps, CommandInputTarget } from '../typ
 const POPUP_PRESENCE_KEY = 'command-input-popup';
 
 export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopupContainerProps) {
-    const { selectedCoordinate, sectorTerrain, islandStatus } = useGameSessionState();
+    const { selectedCoordinate, sectorTerrain, sectorStatus } = useGameSessionState();
     const { addCommand, selectTile } = useGameSessionActions();
 
     // 選択座標と地形データからコマンド入力の対象を決める（セルがない座標は対象にしない）
@@ -43,7 +43,7 @@ export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopup
             key={presence.key}
             coord={presence.item.coord}
             terrain={resolveTerrainDisplay(presence.item.cell.type, resolveTerrain)}
-            islandName={islandStatus.name}
+            sectorName={sectorStatus.name}
             visible={presence.visible}
             onClose={handleClose}
             onSelectCommand={handleSelectCommand}

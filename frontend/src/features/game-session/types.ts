@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
-import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
-import type { IslandStatus } from '../sector-status/types';
+import type { SectorStatus } from '../sector-status/types';
 import type { ReservationCommand } from '../command-reservation/types';
 
 export type GameSessionState = {
     /** マップ上で現在選択されているHex座標（未選択時は null） */
     selectedCoordinate: Coordinate | null;
     /** 現在のセクター地形データ */
-    sectorTerrain: SectorTerrainData;
-    /** 島ステータス */
-    islandStatus: IslandStatus;
+    sectorTerrain: SectorData;
+    /** セクターステータス */
+    sectorStatus: SectorStatus;
     /** 開催全体の状態 */
     periodState: PeriodState;
     /** 予約コマンドリスト */
@@ -47,14 +47,13 @@ export type GameSessionActions = {
     resetCommands: (newCommands: ReservationCommand[]) => void;
 };
 
-export type GameSessionContextValue = GameSessionState & GameSessionActions;
 export type GameSessionStateContextValue = GameSessionState;
 export type GameSessionActionsContextValue = GameSessionActions;
 
 export type GameSessionProviderProps = {
     children: ReactNode;
-    initialSector: SectorTerrainData;
-    initialIslandStatus: IslandStatus;
+    initialSector: SectorData;
+    initialSectorStatus: SectorStatus;
     initialPeriodState?: PeriodState;
     initialCommands?: ReservationCommand[];
     onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;

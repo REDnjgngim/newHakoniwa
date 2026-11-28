@@ -3,11 +3,12 @@ import { HexMapPreview } from './features/map';
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
-import { useGameSession } from './features/game-session';
+import { useGameSessionActions, useGameSessionState } from './features/game-session';
 import { getClassicTerrain } from './realms/classic';
 
 export function App() {
-    const { sectorTerrain, islandStatus, periodState, selectedCoordinate, selectTile } = useGameSession();
+    const { sectorTerrain, sectorStatus, periodState, selectedCoordinate } = useGameSessionState();
+    const { selectTile } = useGameSessionActions();
 
     return (
         <InspectorFrame>
@@ -23,7 +24,7 @@ export function App() {
                         {/* 島ステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
-                                <HeaderStatusBar status={islandStatus} periodState={periodState} />
+                                <HeaderStatusBar status={sectorStatus} periodState={periodState} />
                             </div>
                         </div>
                         <HexMapPreview
@@ -31,7 +32,7 @@ export function App() {
                             selectedCoord={selectedCoordinate}
                             resolveTerrain={getClassicTerrain}
                             onSelect={(selection) => selectTile(selection ? selection.coord : null)}
-                            islandName={islandStatus.name}
+                            sectorName={sectorStatus.name}
                         />
                         <CommandInputPopupContainer resolveTerrain={getClassicTerrain} />
                     </div>

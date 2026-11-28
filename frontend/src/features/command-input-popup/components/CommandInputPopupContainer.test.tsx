@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { SectorData } from '@/shared';
 import { GameSessionProvider, useGameSessionActions, useGameSessionState } from '@/features/game-session';
-import { mockIslandStatus } from '@/features/sector-status/mocks/sector-status';
+import { mockSectorStatus } from '@/features/sector-status/mocks/sector-status';
 import { getClassicTerrain } from '@/realms/classic';
 import { COMMAND_POPUP_EXIT_MS } from '../command-input-logic';
 import { CommandInputPopupContainer } from './CommandInputPopupContainer';
@@ -46,7 +46,7 @@ describe('CommandInputPopupContainer', () => {
 
     function renderWithSession() {
         return render(
-            <GameSessionProvider initialSector={testSector} initialIslandStatus={mockIslandStatus}>
+            <GameSessionProvider initialSector={testSector} initialSectorStatus={mockSectorStatus}>
                 <SessionHarness />
                 <CommandInputPopupContainer resolveTerrain={getClassicTerrain} />
             </GameSessionProvider>

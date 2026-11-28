@@ -1,4 +1,4 @@
-import type { SectorTerrainData } from '@/shared/terrain-types';
+import type { SectorData } from '@/shared/terrain-types';
 import { applyCanvasRenderOptions, calcTileRenderSize } from './canvas';
 import { tileToPixel } from './geometry';
 import type { BuildTerrainCacheParams, ResolvedMapSettings, TerrainCache } from './types';
@@ -49,7 +49,7 @@ export function buildTerrainCache(params: BuildTerrainCacheParams): TerrainCache
 }
 
 export function getTerrainCacheKey(
-    sector: SectorTerrainData,
+    sector: SectorData,
     settings: ResolvedMapSettings,
     images: ReadonlyMap<string, HTMLImageElement>
 ): string {

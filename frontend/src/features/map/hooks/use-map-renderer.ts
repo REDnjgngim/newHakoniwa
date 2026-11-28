@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { SectorTerrainData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import { applyCanvasRenderOptions, calcTileRenderSize } from '../engine/canvas';
 import { tileToPixel } from '../engine/geometry';
 import { drawBoundaryLine } from '../render/boundary-line';
@@ -8,7 +8,6 @@ import { drawCornerCursor, getPulseScale } from '../render/corner-cursor';
 import { calcHoverFadeAlpha, drawHoverGuideLines } from '../render/hover-grid';
 import { buildTerrainCache } from '../engine/terrain-cache';
 import type { HoverState, ResolvedMapSettings, TerrainCache, ViewState } from '../engine/types';
-import type { TileCoord } from '@/shared/terrain-types';
 import { useTerrainImages } from './use-terrain-images';
 
 // ============================================================================
@@ -22,11 +21,11 @@ export type MapRendererParams = {
     overlayCanvasRef: RefObject<HTMLCanvasElement | null>;
     sizeRef: RefObject<{ width: number; height: number }>;
     viewRef: RefObject<ViewState>;
-    selectedTileRef: RefObject<TileCoord | null>;
+    selectedTileRef: RefObject<Coordinate | null>;
     hoverStateRef: RefObject<HoverState>;
     hoverFadeStartRef: RefObject<number>;
     cursorAnimStartRef: RefObject<number>;
-    sector: SectorTerrainData;
+    sector: SectorData;
     settings: ResolvedMapSettings;
 };
 

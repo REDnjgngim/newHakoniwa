@@ -7,7 +7,7 @@ import type {
     SliderParamSchema,
     SelectParamSchema,
 } from './command-definition-types';
-import type { IslandSearchOption } from './components/SectorSearchSelect';
+import type { SectorSearchOption } from './components/SectorSearchSelect';
 
 export function resolveDefinition(command: ReservationCommand): CommandDefinition | undefined {
     return getCommandDefinition(command.commandCode);
@@ -22,8 +22,8 @@ export function toNumberParam(value: string | number | boolean | undefined, fall
     return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-export function resolveTargetIslandValue(params: ReservationCommand['params']): string | null {
-    if (typeof params?.targetIsland === 'string') return params.targetIsland;
+export function resolveTargetSectorValue(params: ReservationCommand['params']): string | null {
+    if (typeof params?.targetSector === 'string') return params.targetSector;
     return null;
 }
 
@@ -51,9 +51,9 @@ export function computeSliderUpdate(
 
 export function getSelectOptions(
     _schema: SelectParamSchema,
-    islandOptions: IslandSearchOption[]
-): IslandSearchOption[] {
-    return islandOptions;
+    sectorOptions: SectorSearchOption[]
+): SectorSearchOption[] {
+    return sectorOptions;
 }
 
 export function buildCoordUpdate(command: ReservationCommand, axis: 'x' | 'y', next: number): ReservationCommand {
@@ -66,10 +66,10 @@ export function buildCoordUpdate(command: ReservationCommand, axis: 'x' | 'y', n
     };
 }
 
-export function buildTargetIslandUpdate(command: ReservationCommand, islandName: string): ReservationCommand {
+export function buildTargetSectorUpdate(command: ReservationCommand, sectorName: string): ReservationCommand {
     return {
         ...command,
-        params: { ...command.params, targetIsland: islandName },
+        params: { ...command.params, targetSector: sectorName },
     };
 }
 

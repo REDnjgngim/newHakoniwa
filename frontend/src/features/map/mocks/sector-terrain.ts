@@ -1,5 +1,5 @@
 import terrainDataJson from './sector_terrain.json';
-import type { SectorTerrainData } from '@/shared/terrain-types';
+import type { SectorData } from '@/shared/terrain-types';
 import { CLASSIC_TERRAINS } from '@/realms/classic';
 
 // ============================================================================
@@ -16,7 +16,7 @@ function toTerrainType(value: string): string {
     throw new Error(`未知の地形タイプです: ${value}`);
 }
 
-export const sectorTerrain: SectorTerrainData = {
+export const sectorTerrain: SectorData = {
     ...terrainDataJson,
     terrainGrid: terrainDataJson.terrainGrid.map((row) =>
         row.map((cell) => ({ ...cell, type: toTerrainType(cell.type) }))

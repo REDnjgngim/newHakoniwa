@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
-import { IslandSearchSelect } from './SectorSearchSelect';
+import { SectorSearchSelect } from './SectorSearchSelect';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-describe('IslandSearchSelect extra', () => {
+describe('SectorSearchSelect extra', () => {
     it('value が select に反映される（null は空文字）', () => {
         render(
-            <IslandSearchSelect
+            <SectorSearchSelect
                 value="b"
                 onChange={() => {}}
                 options={[
@@ -20,7 +20,7 @@ describe('IslandSearchSelect extra', () => {
     it('選択時に onChange が呼ばれる', () => {
         const onChange = vi.fn();
         render(
-            <IslandSearchSelect
+            <SectorSearchSelect
                 value={null}
                 onChange={onChange}
                 options={[{ value: 'a', label: '島A' }]}

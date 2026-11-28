@@ -1,9 +1,9 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import type { PeriodState } from '@/shared/period-types';
 import { HeaderStatusBar } from './HeaderStatusBar';
-import type { IslandStatus } from '../types';
+import type { SectorStatus } from '../types';
 
-const status: IslandStatus = {
+const status: SectorStatus = {
     rank: 3,
     population: 1000,
     funds: 2000,

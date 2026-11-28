@@ -1,5 +1,5 @@
 import type { SectorData } from '@/shared/terrain-types';
-import type { IslandStatus } from '../../sector-status/types';
+import type { SectorStatus } from '../../sector-status/types';
 import type { ReservationCommand } from '../../command-reservation/types';
 
 export type PeriodStateResponse = {
@@ -9,7 +9,7 @@ export type PeriodStateResponse = {
     nextTurnAt: string;
 };
 
-export type SectorStatusApi = Omit<IslandStatus, 'turn' | 'timeToNextTurn'>;
+export type SectorStatusApi = SectorStatus;
 
 export type SectorOverviewResponse = {
     sectorId: number;

@@ -5,9 +5,9 @@ import {
     clampSliderValue,
     computeSliderUpdate,
     buildCoordUpdate,
-    buildTargetIslandUpdate,
+    buildTargetSectorUpdate,
     getSelectOptions,
-    resolveTargetIslandValue,
+    resolveTargetSectorValue,
 } from './command-detail-logic';
 
 const cmd: ReservationCommand = {
@@ -55,18 +55,18 @@ describe('command-detail-logic', () => {
         expect(buildCoordUpdate(c, 'x', 9).coordinate).toEqual({ x: 9, y: 2 });
         expect(buildCoordUpdate(c, 'y', 9).coordinate).toEqual({ x: 1, y: 9 });
     });
-    it('buildTargetIslandUpdate: params 更新', () => {
-        const r = buildTargetIslandUpdate(cmd, '島A');
-        expect(r.params?.targetIsland).toBe('島A');
+    it('buildTargetSectorUpdate: params 更新', () => {
+        const r = buildTargetSectorUpdate(cmd, '島A');
+        expect(r.params?.targetSector).toBe('島A');
     });
-    it('getSelectOptions: island-select', () => {
-        const island = [{ value: 'i', label: '島' }];
-        expect(getSelectOptions({ kind: 'island-select', key: 'k', label: 'l', labelSuffix: 's' }, island)).toBe(
-            island
+    it('getSelectOptions: sector-select', () => {
+        const sector = [{ value: 'i', label: '島' }];
+        expect(getSelectOptions({ kind: 'sector-select', key: 'k', label: 'l', labelSuffix: 's' }, sector)).toBe(
+            sector
         );
     });
-    it('resolveTargetIslandValue: params 取得', () => {
-        const c = { ...cmd, params: { targetIsland: '島A' } };
-        expect(resolveTargetIslandValue(c.params)).toBe('島A');
+    it('resolveTargetSectorValue: params 取得', () => {
+        const c = { ...cmd, params: { targetSector: '島A' } };
+        expect(resolveTargetSectorValue(c.params)).toBe('島A');
     });
 });

@@ -1,15 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
-import type { IslandStatus } from '../sector-status/types';
+import type { SectorStatus } from '../sector-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
-import { GameSessionContext, GameSessionStateContext, GameSessionActionsContext } from './context';
-import type {
-    GameSessionContextValue,
-    GameSessionProviderProps,
-    GameSessionStateContextValue,
-    GameSessionActionsContextValue,
-} from './types';
+import { GameSessionStateContext, GameSessionActionsContext } from './context';
+import type { GameSessionProviderProps, GameSessionStateContextValue, GameSessionActionsContextValue } from './types';
 
 const DEFAULT_PERIOD_STATE: PeriodState = {
     realmId: 8520,
@@ -21,14 +16,14 @@ const DEFAULT_PERIOD_STATE: PeriodState = {
 export function GameSessionProvider({
     children,
     initialSector,
-    initialIslandStatus,
+    initialSectorStatus,
     initialPeriodState = DEFAULT_PERIOD_STATE,
     initialCommands = [],
     onSaveCommands,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
-    const [sectorTerrain] = useState<SectorTerrainData>(initialSector);
-    const [islandStatus] = useState<IslandStatus>(initialIslandStatus);
+    const [sectorTerrain] = useState<SectorData>(initialSector);
+    const [sectorStatus] = useState<SectorStatus>(initialSectorStatus);
     const [periodState] = useState<PeriodState>(initialPeriodState);
 
     const history = useReservationHistory(initialCommands);
@@ -47,11 +42,11 @@ export function GameSessionProvider({
         () => ({
             selectedCoordinate,
             sectorTerrain,
-            islandStatus,
+            sectorStatus,
             periodState,
             commands: history.commands,
         }),
-        [selectedCoordinate, sectorTerrain, islandStatus, periodState, history.commands]
+        [selectedCoordinate, sectorTerrain, sectorStatus, periodState, history.commands]
     );
 
     const actionsValue: GameSessionActionsContextValue = useMemo(
@@ -89,16 +84,9 @@ export function GameSessionProvider({
         ]
     );
 
-    const value: GameSessionContextValue = useMemo(
-        () => ({ ...stateValue, ...actionsValue }),
-        [stateValue, actionsValue]
-    );
-
     return (
         <GameSessionStateContext value={stateValue}>
-            <GameSessionActionsContext value={actionsValue}>
-                <GameSessionContext value={value}>{children}</GameSessionContext>
-            </GameSessionActionsContext>
+            <GameSessionActionsContext value={actionsValue}>{children}</GameSessionActionsContext>
         </GameSessionStateContext>
     );
 }

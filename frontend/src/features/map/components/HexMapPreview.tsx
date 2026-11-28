@@ -15,7 +15,7 @@ export function HexMapPreview({
     settings,
     terrainImages,
     onSelect,
-    islandName,
+    sectorName,
 }: HexMapPreviewProps) {
     const resolved = useMemo(() => resolveMapSettings({ settings, terrainImages }), [settings, terrainImages]);
 
@@ -49,7 +49,7 @@ export function HexMapPreview({
                 resolveTerrain={resolveTerrain}
                 settings={resolved}
                 onSelect={onSelect}
-                islandName={islandName}
+                sectorName={sectorName}
             />
         </div>
     );

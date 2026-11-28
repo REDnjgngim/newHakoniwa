@@ -3,7 +3,7 @@ import type { ReservationCommand } from './types';
 import {
     isFastCommand,
     resolveDetailLine,
-    resolveTargetIslandLine,
+    resolveTargetSectorLine,
     resolveStackCount,
     isThreeLines,
     formatOrder,
@@ -16,7 +16,7 @@ const cmd: ReservationCommand = {
     commandType: 'fast',
     summaryText: '  hello  ',
     params: {
-        targetIsland: '島A',
+        targetSector: '島A',
         stackCount: 3,
     },
     estimatedTurn: 0,
@@ -28,9 +28,9 @@ describe('command-list-item-view', () => {
     it('detail line', () => expect(resolveDetailLine(cmd)).toBe('  hello  '));
     it('detail line empty→null', () => expect(resolveDetailLine({ ...cmd, summaryText: '  ' })).toBeNull());
     it('detail line undefined→null', () => expect(resolveDetailLine({ ...cmd, summaryText: undefined })).toBeNull());
-    it('target island line', () => expect(resolveTargetIslandLine(cmd)).toBe('島A'));
-    it('target island empty→null', () =>
-        expect(resolveTargetIslandLine({ ...cmd, params: { targetIsland: ' ' } })).toBeNull());
+    it('target sector line', () => expect(resolveTargetSectorLine(cmd)).toBe('島A'));
+    it('target sector empty→null', () =>
+        expect(resolveTargetSectorLine({ ...cmd, params: { targetSector: ' ' } })).toBeNull());
     it('stack count', () => expect(resolveStackCount(cmd)).toBe(3));
     it('isThreeLines', () => expect(isThreeLines(cmd)).toBe(true));
     it('formatOrder', () => expect(formatOrder(5)).toBe('05'));

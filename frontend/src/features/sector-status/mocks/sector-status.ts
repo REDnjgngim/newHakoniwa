@@ -1,5 +1,5 @@
 import type { PeriodState } from '@/shared/period-types';
-import type { IslandStatus } from '../types';
+import type { SectorStatus } from '../types';
 
 // ============================================================================
 // ヘッダー情報表示領域の開発・プレビュー用モックデータ。
@@ -13,7 +13,7 @@ export const mockPeriodState: PeriodState = {
     nextTurnAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
 };
 
-export const mockIslandStatus: IslandStatus = {
+export const mockSectorStatus: SectorStatus = {
     name: 'Nepthune島',
     rank: 1,
     population: 90000,

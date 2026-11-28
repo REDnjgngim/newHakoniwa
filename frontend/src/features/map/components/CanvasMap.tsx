@@ -1,5 +1,5 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
-import { resolveTerrainDisplay, type SectorTerrainData, type TerrainResolver, type TileCoord } from '@/shared';
+import { resolveTerrainDisplay, type Coordinate, type SectorData, type TerrainResolver } from '@/shared';
 import {
     clampPanOffset,
     pixelToTile,
@@ -22,15 +22,15 @@ import { useTerrainBubble } from '../hooks/use-terrain-bubble';
 // ============================================================================
 
 export type CanvasMapProps = {
-    sector: SectorTerrainData;
-    selectedCoord: TileCoord | null;
+    sector: SectorData;
+    selectedCoord: Coordinate | null;
     resolveTerrain?: TerrainResolver;
     settings: ResolvedMapSettings;
     onSelect?: OnSelectTile;
-    islandName?: string;
+    sectorName?: string;
 };
 
-export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onSelect, islandName }: CanvasMapProps) {
+export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onSelect, sectorName }: CanvasMapProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -232,7 +232,7 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
                     <TerrainBubble
                         coord={bubble.item.selection.coord}
                         terrain={resolveTerrainDisplay(bubble.item.selection.cell.type, resolveTerrain)}
-                        islandName={islandName}
+                        sectorName={sectorName}
                         anchorPosition={bubble.item.anchor}
                         visible={bubble.visible}
                     />

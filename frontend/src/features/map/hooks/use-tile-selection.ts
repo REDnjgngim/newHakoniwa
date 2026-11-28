@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type RefObject } from 'react';
-import type { SectorTerrainData, TileCoord } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import type { AnimationLoopController, OnSelectTile } from '../engine/types';
 
 // ============================================================================
@@ -8,21 +8,21 @@ import type { AnimationLoopController, OnSelectTile } from '../engine/types';
 // ============================================================================
 
 export type TileSelectionParams = {
-    selectedCoord: TileCoord | null;
-    selectedTileRef: RefObject<TileCoord | null>;
+    selectedCoord: Coordinate | null;
+    selectedTileRef: RefObject<Coordinate | null>;
     cursorAnimStartRef: RefObject<number>;
     cursorLoop: AnimationLoopController;
-    terrainGrid: SectorTerrainData['terrainGrid'];
+    terrainGrid: SectorData['terrainGrid'];
     onSelect?: OnSelectTile;
     renderOverlay?: () => void;
 };
 
 export type TileSelectionResult = {
-    handleTileConfirm: (tile: TileCoord) => void;
+    handleTileConfirm: (tile: Coordinate) => void;
     clearSelection: () => void;
 };
 
-function isSameTile(a: TileCoord | null, b: TileCoord | null): boolean {
+function isSameTile(a: Coordinate | null, b: Coordinate | null): boolean {
     if (a === b) return true;
     if (!a || !b) return false;
     return a.x === b.x && a.y === b.y;
@@ -46,7 +46,7 @@ export function useTileSelection(params: TileSelectionParams): TileSelectionResu
     }, [selectedCoord, selectedTileRef, cursorAnimStartRef, cursorLoop, renderOverlay]);
 
     const handleTileConfirm = useCallback(
-        (tile: TileCoord) => {
+        (tile: Coordinate) => {
             selectedTileRef.current = tile;
 
             // セルが取得できない場合は通知しない

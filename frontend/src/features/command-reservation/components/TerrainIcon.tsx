@@ -1,11 +1,11 @@
 import { getClassicTerrain } from '@/realms/classic';
 import { TERRAIN_IMAGE_MAP } from '@/shared/terrain-images';
 import { getTerrainTypeAt } from '@/shared/terrain-lookup';
-import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 
 export type TerrainIconProps = {
     coordinate?: Coordinate;
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
     size?: number;
 };
 

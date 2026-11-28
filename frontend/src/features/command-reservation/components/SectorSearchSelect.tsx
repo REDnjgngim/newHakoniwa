@@ -1,15 +1,15 @@
-export type IslandSearchOption = {
+export type SectorSearchOption = {
     value: string;
     label: string;
 };
 
-export function IslandSearchSelect({
+export function SectorSearchSelect({
     options,
     value,
     onChange,
 }: {
     label?: string;
-    options: IslandSearchOption[];
+    options: SectorSearchOption[];
     value: string | null;
     onChange: (value: string) => void;
     commandId: string;

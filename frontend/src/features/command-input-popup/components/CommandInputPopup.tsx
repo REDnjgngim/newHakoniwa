@@ -4,14 +4,14 @@ import { CommandInputHeader } from './CommandInputHeader';
 import { CommandInputGrid } from './CommandInputGrid';
 import type { CommandInputPopupProps } from '../types';
 
-type CommandInputContentProps = Pick<CommandInputPopupProps, 'coord' | 'terrain' | 'islandName' | 'onSelectCommand'>;
+type CommandInputContentProps = Pick<CommandInputPopupProps, 'coord' | 'terrain' | 'sectorName' | 'onSelectCommand'>;
 
-function CommandInputContent({ coord, terrain, islandName, onSelectCommand }: CommandInputContentProps) {
+function CommandInputContent({ coord, terrain, sectorName, onSelectCommand }: CommandInputContentProps) {
     const { activeMode, setActiveMode, quantity, setQuantity, visibleCommands } = useCommandInput();
 
     return (
         <>
-            <TerrainSummary size="md" coord={coord} terrain={terrain} islandName={islandName} />
+            <TerrainSummary size="md" coord={coord} terrain={terrain} sectorName={sectorName} />
             <div className="mt-1 border-t border-cyan-400/30 pt-1">
                 <CommandInputHeader
                     activeMode={activeMode}
@@ -32,7 +32,7 @@ function CommandInputContent({ coord, terrain, islandName, onSelectCommand }: Co
 export function CommandInputPopup({
     coord,
     terrain,
-    islandName,
+    sectorName,
     visible,
     onClose,
     onSelectCommand,
@@ -55,7 +55,7 @@ export function CommandInputPopup({
                 key={toCoordKey(coord)}
                 coord={coord}
                 terrain={terrain}
-                islandName={islandName}
+                sectorName={sectorName}
                 onSelectCommand={onSelectCommand}
             />
         </div>

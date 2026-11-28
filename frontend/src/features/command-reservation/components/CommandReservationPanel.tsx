@@ -1,4 +1,4 @@
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback } from 'react';
 import type { ReservationCommand, TabType } from '../types';
 import { useGameSessionState, useGameSessionActions } from '../../game-session';
 import { BottomSheetContainer } from './BottomSheetContainer';
@@ -6,20 +6,10 @@ import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
 import { PanelFooter } from './PanelFooter';
 import { ToastNotification } from './ToastNotification';
-import { mockIslands } from '../mocks/command-reservation';
+import { mockSectors } from '../mocks/command-reservation';
 
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
-};
-
-export type CommandReservationPanelViewProps = {
-    commands: ReservationCommand[];
-    terrain?: unknown;
-    expandedIds: Set<string>;
-    focusedId: string | null;
-    islandOptions?: unknown[];
-    renderDetail?: (command: ReservationCommand) => ReactNode;
-    handlers?: unknown;
 };
 
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
@@ -108,7 +98,7 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         onSelectCommand={handleSelectCommand}
                         onUpdateCommand={updateCommand}
                         onDeleteCommand={deleteCommand}
-                        islandOptions={mockIslands.map((i) => ({ value: i.name, label: i.name }))}
+                        sectorOptions={mockSectors.map((s) => ({ value: s.name, label: s.name }))}
                         onReorderCommands={reorderCommandsById}
                     />
                     <PanelFooter

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { act, render, renderHook } from '@testing-library/react';
-import type { SectorTerrainData } from '@/shared/terrain-types';
+import type { SectorData } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../command-reservation/types';
-import type { IslandStatus } from '../sector-status/types';
+import type { SectorStatus } from '../sector-status/types';
 import { GameSessionProvider } from './GameSessionProvider';
 import { useGameSessionActions, useGameSessionState } from './use-game-session';
 
-function createTestSector(): SectorTerrainData {
+function createTestSector(): SectorData {
     return {
         sectorId: 1,
         mapWidth: 1,
@@ -17,7 +17,7 @@ function createTestSector(): SectorTerrainData {
     };
 }
 
-function createTestStatus(): IslandStatus {
+function createTestStatus(): SectorStatus {
     return {
         name: 'テスト島',
         rank: 1,
@@ -57,12 +57,12 @@ function createDeferredPromise(): {
     return { promise, resolve, reject };
 }
 
-describe('GameSessionContext', () => {
+describe('GameSessionProvider', () => {
     it('provider が children を描画', () => {
         const sector = createTestSector();
         const status = createTestStatus();
         render(
-            <GameSessionProvider initialSector={sector} initialIslandStatus={status}>
+            <GameSessionProvider initialSector={sector} initialSectorStatus={status}>
                 <div>child</div>
             </GameSessionProvider>
         );
@@ -75,7 +75,7 @@ describe('GameSessionProvider saveCommands', () => {
         const wrapper = ({ children }: { children: ReactNode }) => (
             <GameSessionProvider
                 initialSector={createTestSector()}
-                initialIslandStatus={createTestStatus()}
+                initialSectorStatus={createTestStatus()}
                 onSaveCommands={onSaveCommands}
             >
                 {children}

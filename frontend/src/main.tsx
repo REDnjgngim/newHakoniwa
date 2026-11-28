@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { sectorTerrain } from './features/map/mocks/sector-terrain';
-import { mockIslandStatus, mockPeriodState } from './features/sector-status/mocks/sector-status';
+import { mockSectorStatus, mockPeriodState } from './features/sector-status/mocks/sector-status';
 import { mockReservationCommands } from './features/command-reservation/mocks/command-reservation';
 import {
     GameSessionProvider,
@@ -28,7 +28,7 @@ async function bootstrap() {
             <StrictMode>
                 <GameSessionProvider
                     initialSector={sectorTerrain}
-                    initialIslandStatus={mockIslandStatus}
+                    initialSectorStatus={mockSectorStatus}
                     initialPeriodState={mockPeriodState}
                     initialCommands={mockReservationCommands}
                 >
@@ -49,7 +49,7 @@ async function bootstrap() {
         <StrictMode>
             <GameSessionProvider
                 initialSector={sectorMap}
-                initialIslandStatus={overview.status}
+                initialSectorStatus={overview.status}
                 initialPeriodState={period}
                 initialCommands={overview.commands}
                 onSaveCommands={async (commands) => {

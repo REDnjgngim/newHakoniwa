@@ -114,8 +114,8 @@ export const CLASSIC_COMMANDS: CommandDefinition[] = [
                 unit: '発',
             },
             {
-                kind: 'island-select',
-                key: 'targetIsland',
+                kind: 'sector-select',
+                key: 'targetSector',
                 label: '目標の島',
                 labelSuffix: '目標の島',
             },

@@ -1,5 +1,5 @@
 import type { LabelRange, TileRange, ViewState } from './types';
-import type { TileCoord } from '@/shared/terrain-types';
+import type { Coordinate } from '@/shared/terrain-types';
 
 // 値を最小値・最大値の範囲内へ収める
 export function clamp(value: number, min: number, max: number): number {
@@ -23,7 +23,7 @@ export function pixelToTile(
     mapW: number,
     mapH: number,
     tileSize: number
-): TileCoord | null {
+): Coordinate | null {
     const { offsetX, offsetY, scale } = view;
     const mapPx = (px + offsetX) / scale;
     const mapPy = (py + offsetY) / scale;

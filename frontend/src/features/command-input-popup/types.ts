@@ -1,4 +1,4 @@
-import type { TerrainCell, TerrainDisplay, TerrainResolver, TileCoord } from '@/shared/terrain-types';
+import type { Coordinate, TerrainCell, TerrainDisplay, TerrainResolver } from '@/shared/terrain-types';
 import type { CommandDefinition } from '@/features/command-reservation';
 
 export type CommandInputMode = 'classic' | 'manage';
@@ -10,14 +10,14 @@ export type CommandInputModeOption = {
 
 /** コマンド入力の対象マス */
 export type CommandInputTarget = {
-    coord: TileCoord;
+    coord: Coordinate;
     cell: TerrainCell;
 };
 
 export type CommandInputPopupProps = {
-    coord: TileCoord;
+    coord: Coordinate;
     terrain: TerrainDisplay;
-    islandName?: string;
+    sectorName?: string;
     visible: boolean;
     onClose: () => void;
     onSelectCommand: (def: CommandDefinition, quantity: number) => void;

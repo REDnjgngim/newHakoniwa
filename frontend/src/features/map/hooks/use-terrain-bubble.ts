@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toCoordKey, usePresence, type TileCoord } from '@/shared';
+import { toCoordKey, usePresence, type Coordinate } from '@/shared';
 import type {
     HoverCell,
     PopupPosition,
@@ -27,7 +27,7 @@ export function useTerrainBubble({
     }, []);
 
     const toAnchor = useCallback(
-        (coord: TileCoord): PopupPosition => {
+        (coord: Coordinate): PopupPosition => {
             const { px, py } = tileToPixel(coord.x, coord.y, viewRef.current, baseTileSize);
             return { x: px, y: py };
         },

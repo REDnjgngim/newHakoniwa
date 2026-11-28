@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
-import type { SectorTerrainData } from '@/shared/terrain-types';
-import type { IslandSearchOption } from './SectorSearchSelect';
+import type { SectorData } from '@/shared/terrain-types';
+import type { SectorSearchOption } from './SectorSearchSelect';
 import { CommandListItem } from './CommandListItem';
 import { CommandDetailEditor } from './CommandDetailEditor';
 import { mapReorderIndicesToIds } from '../command-list-reorder';
@@ -10,10 +10,10 @@ import { useCommandListAnimation } from '../hooks/use-command-list-animation';
 
 export type CommandListProps = {
     commands: ReservationCommand[];
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
     expandedIds: Set<string>;
     focusedId: string | null;
-    islandOptions?: IslandSearchOption[];
+    sectorOptions?: SectorSearchOption[];
     renderDetail?: (command: ReservationCommand) => ReactNode;
     onToggleExpand: (id: string) => void;
     onSelectCommand: (command: ReservationCommand | null) => void;
@@ -24,11 +24,11 @@ export type CommandListProps = {
 
 type CommandListRowItemProps = {
     command: ReservationCommand;
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
     displayOrder: number;
     isExpanded: boolean;
     isFocused: boolean;
-    islandOptions?: IslandSearchOption[];
+    sectorOptions?: SectorSearchOption[];
     onToggleExpand: (id: string) => void;
     onSelectCommand: (command: ReservationCommand) => void;
     onUpdateCommand: (id: string, partial: Partial<ReservationCommand>) => void;
@@ -41,7 +41,7 @@ const CommandListRowItem = memo(function CommandListRowItem({
     displayOrder,
     isExpanded,
     isFocused,
-    islandOptions,
+    sectorOptions,
     onToggleExpand,
     onSelectCommand,
     onUpdateCommand,
@@ -64,10 +64,10 @@ const CommandListRowItem = memo(function CommandListRowItem({
             <CommandDetailEditor
                 command={cmd}
                 onUpdate={(updated) => onUpdateCommand(cmd.id, updated)}
-                islandOptions={islandOptions}
+                sectorOptions={sectorOptions}
             />
         ),
-        [islandOptions, onUpdateCommand]
+        [sectorOptions, onUpdateCommand]
     );
 
     return (
@@ -90,7 +90,7 @@ export function CommandList({
     terrain,
     expandedIds,
     focusedId,
-    islandOptions,
+    sectorOptions,
     onToggleExpand,
     onSelectCommand,
     onUpdateCommand,
@@ -234,7 +234,7 @@ export function CommandList({
                                         displayOrder={index + 1}
                                         isExpanded={expandedIds.has(cmd.id)}
                                         isFocused={focusedId === cmd.id}
-                                        islandOptions={islandOptions}
+                                        sectorOptions={sectorOptions}
                                         onToggleExpand={onToggleExpand}
                                         onSelectCommand={handleRowSelect}
                                         onUpdateCommand={onUpdateCommand}

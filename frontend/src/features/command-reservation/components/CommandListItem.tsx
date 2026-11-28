@@ -1,13 +1,13 @@
 import { memo } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
-import type { SectorTerrainData } from '@/shared/terrain-types';
+import type { SectorData } from '@/shared/terrain-types';
 import { TerrainIcon } from './TerrainIcon';
-import { resolveTargetIslandLine, resolveStackCount } from '../command-list-item-view';
+import { resolveTargetSectorLine, resolveStackCount } from '../command-list-item-view';
 
 export type CommandListItemProps = {
     command: ReservationCommand;
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
     /** 表示番号（= index+1）。内部に order は持たないため描画時に渡す */
     displayOrder: number;
     isExpanded: boolean;
@@ -39,10 +39,10 @@ export const CommandListItem = memo(function CommandListItem({
     // 2行目: 数量・パラメータ情報（表示優先のため summaryText をそのまま出す）
     const detailLine = command.summaryText?.trim() ? command.summaryText : null;
     // 3行目: 目標の島が必要な場合は別行にする
-    const targetIslandLine = resolveTargetIslandLine(command);
+    const targetSectorLine = resolveTargetSectorLine(command);
     const stackCount = resolveStackCount(command);
     // 2行分の高さで固定し、3行になる場合は全体を縮小して収める
-    const isThreeLines = targetIslandLine !== null;
+    const isThreeLines = targetSectorLine !== null;
     // 青色（高速）の下は常に隙間なし。青色・黄色とも角丸なしの四角で統一する
     const roundedClass = 'rounded-none';
     const borderClass = '';
@@ -167,13 +167,13 @@ export const CommandListItem = memo(function CommandListItem({
                             )}
 
                             {/* 目標の島行 */}
-                            {targetIslandLine && (
+                            {targetSectorLine && (
                                 <div
                                     data-testid={`command-target-line-${command.id}`}
                                     className="truncate text-left text-[10px] leading-tight text-white/90"
-                                    title={targetIslandLine}
+                                    title={targetSectorLine}
                                 >
-                                    &lt;{targetIslandLine}&gt;
+                                    &lt;{targetSectorLine}&gt;
                                 </div>
                             )}
                         </div>
