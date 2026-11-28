@@ -45,4 +45,13 @@ describe('command-registry', () => {
             expect(typeof def.estimatedFundsDelta).toBe('number');
         }
     });
+    it('MISSILE_NORMAL の targetSector ラベルが「目標の世界」', () => {
+        const missile = getCommandDefinition('MISSILE_NORMAL');
+        const targetSchema = missile?.parameterSchemas.find((s) => s.key === 'targetSector');
+        expect(targetSchema).toMatchObject({
+            kind: 'sector-select',
+            label: '目標の世界',
+            labelSuffix: '目標の世界',
+        });
+    });
 });

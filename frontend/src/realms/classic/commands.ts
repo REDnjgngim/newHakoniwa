@@ -116,8 +116,8 @@ export const CLASSIC_COMMANDS: CommandDefinition[] = [
             {
                 kind: 'sector-select',
                 key: 'targetSector',
-                label: '目標の島',
-                labelSuffix: '目標の島',
+                label: '目標の世界',
+                labelSuffix: '目標の世界',
             },
         ],
         estimatedTurn: 0,

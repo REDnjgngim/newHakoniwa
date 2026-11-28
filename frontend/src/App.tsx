@@ -21,7 +21,7 @@ export function App() {
                     className="relative h-full min-w-0 flex-1 md:flex md:h-auto md:min-h-0 md:items-stretch md:justify-center md:bg-transparent"
                 >
                     <div className="relative size-full md:overflow-hidden md:rounded-xl md:border md:border-sky-300/30 md:shadow-[0_0_40px_rgba(56,189,248,0.25),inset_0_0_60px_rgba(8,145,178,0.15)]">
-                        {/* 島ステータスバー: マップパネル内オーバーレイ */}
+                        {/* セクターステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
                                 <HeaderStatusBar status={sectorStatus} periodState={periodState} />

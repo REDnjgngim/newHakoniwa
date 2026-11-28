@@ -38,7 +38,7 @@ export const CommandListItem = memo(function CommandListItem({
 
     // 2行目: 数量・パラメータ情報（表示優先のため summaryText をそのまま出す）
     const detailLine = command.summaryText?.trim() ? command.summaryText : null;
-    // 3行目: 目標の島が必要な場合は別行にする
+    // 3行目: 目標の世界が必要な場合は別行にする
     const targetSectorLine = resolveTargetSectorLine(command);
     const stackCount = resolveStackCount(command);
     // 2行分の高さで固定し、3行になる場合は全体を縮小して収める
@@ -166,7 +166,7 @@ export const CommandListItem = memo(function CommandListItem({
                                 </div>
                             )}
 
-                            {/* 目標の島行 */}
+                            {/* 目標の世界行 */}
                             {targetSectorLine && (
                                 <div
                                     data-testid={`command-target-line-${command.id}`}
