@@ -1,8 +1,13 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.realms.classic.config import CLASSIC_REALM_ID
 from app.realms.classic.masters.models import ClassicLayerMaster
+from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.reservations.models import ClassicCommandReservation
 from app.realms.classic.sectors.models import ClassicSector
 
 
@@ -298,3 +303,71 @@ def test_put_commands_rejects_exceeding_max_length(seeded_client: TestClient) ->
     summary_error = summary_response.json()["error"]
     assert summary_error["code"] == "REQUEST_VALIDATION_ERROR"
     assert isinstance(summary_error["details"]["errors"], list)
+
+
+def test_sector_endpoints_reject_sector_belonging_to_another_realm(
+    seeded_client: TestClient,
+    seeded_db: Session,
+) -> None:
+    """別 realm の period 配下にある sector へアクセスした場合にすべて 404 が返ることを確認する。"""
+    other_realm_id = 9999
+    other_period = ClassicPeriod(
+        period_id=2,
+        realm_id=other_realm_id,
+        period_no=1,
+        global_turn=1,
+        next_turn_at=datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+    )
+    other_sector = ClassicSector(
+        sector_id=2,
+        period_id=2,
+        map_width=12,
+        map_height=12,
+        is_torus=False,
+        terrain_grid=[[{"type": "sea"} for _ in range(12)] for _ in range(12)],
+        name="別ワールド島",
+        rank=2,
+        population=100,
+        funds=500,
+        food=300,
+        area=10,
+        farm=1,
+        factory=0,
+        mine=0,
+        unemployed=10,
+    )
+    other_reservation = ClassicCommandReservation(
+        sector_id=2,
+        position=0,
+        command_uid="other-realm-cmd",
+        command_code="RECRUIT",
+        estimated_turn=1,
+        estimated_funds_delta=-100,
+    )
+    seeded_db.add(other_period)
+    seeded_db.flush()
+    seeded_db.add(other_sector)
+    seeded_db.flush()
+    seeded_db.add(other_reservation)
+    seeded_db.commit()
+
+    overview_res = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/2")
+    assert overview_res.status_code == 404
+    assert overview_res.json()["error"]["code"] == "NOT_FOUND"
+
+    map_res = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/2/map")
+    assert map_res.status_code == 404
+    assert map_res.json()["error"]["code"] == "NOT_FOUND"
+
+    put_res = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/2/commands",
+        json={"commands": []},
+    )
+    assert put_res.status_code == 404
+    assert put_res.json()["error"]["code"] == "NOT_FOUND"
+
+    # 対象セクターの予約が変更されていないことを確認する
+    remaining_commands = seeded_db.scalars(
+        select(ClassicCommandReservation).where(ClassicCommandReservation.sector_id == 2)
+    ).all()
+    assert [cmd.command_uid for cmd in remaining_commands] == ["other-realm-cmd"]

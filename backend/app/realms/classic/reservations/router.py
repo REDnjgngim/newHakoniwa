@@ -1,11 +1,12 @@
 from fastapi import APIRouter
 
-from app.core.api.dependencies import AccessibleSectorId, DbSession
+from app.core.api.dependencies import DbTransactionSession
 from app.realms.classic.reservations import service
 from app.realms.classic.reservations.schemas import (
     SaveCommandsRequest,
     SaveCommandsResponse,
 )
+from app.realms.classic.sectors.dependencies import ClassicAccessibleSectorId
 
 router = APIRouter()
 
@@ -17,8 +18,8 @@ router = APIRouter()
 )
 def save_sector_commands(
     payload: SaveCommandsRequest,
-    sector_id: AccessibleSectorId,
-    db: DbSession,
+    sector_id: ClassicAccessibleSectorId,
+    db: DbTransactionSession,
 ) -> SaveCommandsResponse:
     """セクターの予約コマンドを一括保存する。"""
     saved = service.replace_commands(db, sector_id, payload.commands)

@@ -1,7 +1,8 @@
 from fastapi import APIRouter
 
-from app.core.api.dependencies import AccessibleSectorId, DbSession
+from app.core.api.dependencies import DbSession
 from app.realms.classic.sectors import service
+from app.realms.classic.sectors.dependencies import ClassicAccessibleSectorId
 from app.realms.classic.sectors.schemas import (
     SectorMapResponse,
     SectorOverviewResponse,
@@ -16,7 +17,7 @@ router = APIRouter()
     response_model_exclude_none=True,
 )
 def get_sector_overview(
-    sector_id: AccessibleSectorId,
+    sector_id: ClassicAccessibleSectorId,
     db: DbSession,
 ) -> SectorOverviewResponse:
     """セクターのステータスおよび予約コマンド一覧を返却する。"""
@@ -29,7 +30,7 @@ def get_sector_overview(
     response_model_exclude_none=True,
 )
 def get_sector_map(
-    sector_id: AccessibleSectorId,
+    sector_id: ClassicAccessibleSectorId,
     db: DbSession,
 ) -> SectorMapResponse:
     """セクターのマップ本体を返却する。"""

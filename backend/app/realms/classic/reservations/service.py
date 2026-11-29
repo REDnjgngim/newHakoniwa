@@ -110,7 +110,7 @@ def replace_commands(
         db.add(row)
         saved_rows.append(row)
 
-    db.commit()
+    db.flush()
     return [
         _to_reservation_schema(row, command_masters.get(row.command_code)) for row in saved_rows
     ]
