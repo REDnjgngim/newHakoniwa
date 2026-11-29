@@ -1,17 +1,11 @@
 from fastapi import APIRouter, Depends
 
-from app.core.api.dependencies import AccessibleSectorId, DbSession
 from app.core.api.schemas import COMMON_ERROR_RESPONSES
 from app.core.errors import NotFoundError
-from app.realms.classic import service
 from app.realms.classic.config import CLASSIC_REALM_ID
-from app.realms.classic.schemas import (
-    PeriodStateResponse,
-    SaveCommandsRequest,
-    SaveCommandsResponse,
-    SectorMapResponse,
-    SectorOverviewResponse,
-)
+from app.realms.classic.periods.router import router as periods_router
+from app.realms.classic.reservations.router import router as reservations_router
+from app.realms.classic.sectors.router import router as sectors_router
 
 
 def ensure_classic_realm(realm_id: int) -> None:
@@ -27,57 +21,6 @@ router = APIRouter(
     responses=COMMON_ERROR_RESPONSES,
 )
 
-
-@router.get(
-    "/periods/{period_no}",
-    response_model=PeriodStateResponse,
-    response_model_exclude_none=True,
-)
-def get_period_state(
-    realm_id: int,
-    period_no: int,
-    db: DbSession,
-) -> PeriodStateResponse:
-    """開催（period）の状態を返却する。"""
-    return service.get_period_state(db, realm_id, period_no)
-
-
-@router.get(
-    "/sectors/{sector_id}",
-    response_model=SectorOverviewResponse,
-    response_model_exclude_none=True,
-)
-def get_sector_overview(
-    sector_id: AccessibleSectorId,
-    db: DbSession,
-) -> SectorOverviewResponse:
-    """セクターのステータスおよび予約コマンド一覧を返却する。"""
-    return service.get_sector_overview(db, sector_id)
-
-
-@router.get(
-    "/sectors/{sector_id}/map",
-    response_model=SectorMapResponse,
-    response_model_exclude_none=True,
-)
-def get_sector_map(
-    sector_id: AccessibleSectorId,
-    db: DbSession,
-) -> SectorMapResponse:
-    """セクターのマップ本体を返却する。"""
-    return service.get_sector_map(db, sector_id)
-
-
-@router.put(
-    "/sectors/{sector_id}/commands",
-    response_model=SaveCommandsResponse,
-    response_model_exclude_none=True,
-)
-def save_sector_commands(
-    payload: SaveCommandsRequest,
-    sector_id: AccessibleSectorId,
-    db: DbSession,
-) -> SaveCommandsResponse:
-    """セクターの予約コマンドを一括保存する。"""
-    saved = service.replace_commands(db, sector_id, payload.commands)
-    return SaveCommandsResponse(commands=saved)
+router.include_router(periods_router)
+router.include_router(sectors_router)
+router.include_router(reservations_router)

@@ -1,14 +1,18 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.realms.classic.masters import COMMAND_MASTERS, LAYER_MASTERS, TERRAIN_MASTERS
-from app.realms.classic.models import (
+from app.realms.classic.masters.definitions import (
+    COMMAND_MASTERS,
+    LAYER_MASTERS,
+    TERRAIN_MASTERS,
+)
+from app.realms.classic.masters.models import (
     ClassicCommandMaster,
     ClassicLayerMaster,
-    ClassicPeriod,
-    ClassicSector,
     ClassicTerrainMaster,
 )
+from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.sectors.models import ClassicSector
 from app.realms.classic.seed import seed_classic
 
 

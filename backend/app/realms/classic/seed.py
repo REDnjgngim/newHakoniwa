@@ -1,5 +1,4 @@
 import logging
-from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -7,21 +6,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.api.schemas import CamelModel
-from app.core.db.base import Base
 from app.core.db.session import get_session_factory
-from app.realms.classic.masters import (
+from app.realms.classic.masters.definitions import (
     COMMAND_MASTERS,
     LAYER_MASTERS,
     TERRAIN_MASTERS,
 )
-from app.realms.classic.models import (
-    ClassicCommandMaster,
-    ClassicLayerMaster,
-    ClassicPeriod,
-    ClassicSector,
-    ClassicTerrainMaster,
-)
-from app.realms.classic.schemas import SectorStatusSchema
+from app.realms.classic.masters.seed import upsert_masters
+from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.sectors.models import ClassicSector
+from app.realms.classic.sectors.schemas import SectorStatusSchema
 
 DEV_SECTOR_JSON_PATH = Path(__file__).resolve().parent / "seed_data" / "dev_sector.json"
 
@@ -51,25 +45,9 @@ class DevSeedPayload(CamelModel):
     sector: _SectorSeedData
 
 
-def _upsert_all(
-    db: Session,
-    model: type[Base],
-    rows: Sequence[Mapping[str, object]],
-) -> None:
-    for row in rows:
-        db.merge(model(**row))
-
-
-def _upsert_masters(db: Session) -> None:
-    """地形・レイヤー・コマンドマスタを冪等に投入・更新する。"""
-    _upsert_all(db, ClassicTerrainMaster, TERRAIN_MASTERS)
-    _upsert_all(db, ClassicLayerMaster, LAYER_MASTERS)
-    _upsert_all(db, ClassicCommandMaster, COMMAND_MASTERS)
-
-
 def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
     """クラシック箱庭のマスタと開発用初期データを冪等にシードする。"""
-    _upsert_masters(db)
+    upsert_masters(db)
     logger.info(
         "マスタを同期しました（地形:%d件, レイヤー:%d件, コマンド:%d件）。",
         len(TERRAIN_MASTERS),

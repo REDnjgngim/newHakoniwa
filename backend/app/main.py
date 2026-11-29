@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.api.exception_handlers import register_exception_handlers
-from app.realms.classic.router import router as classic_router
+from app.realms.registry import REALMS
 
 
 def create_app() -> FastAPI:
@@ -25,7 +25,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    application.include_router(classic_router)
+    for realm in REALMS:
+        application.include_router(realm.router)
 
     @application.get("/api/health")
     def health_check() -> dict[str, str]:

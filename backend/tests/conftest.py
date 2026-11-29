@@ -7,11 +7,13 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import ConnectionPoolEntry, StaticPool
 
-import app.realms.classic.models  # noqa: F401
 from app.core.db.base import Base
 from app.core.db.session import get_db
 from app.main import app
 from app.realms.classic.seed import seed_classic
+from app.realms.registry import register_all_realm_models
+
+register_all_realm_models()
 
 
 def _create_in_memory_engine() -> Engine:

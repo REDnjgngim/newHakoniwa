@@ -2,7 +2,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.realms.classic.config import CLASSIC_REALM_ID
-from app.realms.classic.models import ClassicLayerMaster, ClassicSector
+from app.realms.classic.masters.models import ClassicLayerMaster
+from app.realms.classic.sectors.models import ClassicSector
 
 
 def _command_payload(

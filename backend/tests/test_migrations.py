@@ -6,10 +6,12 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine
 
-import app.realms.classic.models  # noqa: F401
 from alembic import command
 from app.core.config import get_settings
 from app.core.db.base import Base
+from app.realms.registry import register_all_realm_models
+
+register_all_realm_models()
 
 
 def test_alembic_migrations_match_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

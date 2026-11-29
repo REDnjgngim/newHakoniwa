@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.realms.classic.schemas import ReservationCommandInput
+from app.realms.classic.reservations.schemas import ReservationCommandInput
 
 
 @dataclass(frozen=True, slots=True)

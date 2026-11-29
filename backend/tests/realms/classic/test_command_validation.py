@@ -1,5 +1,5 @@
-from app.realms.classic.command_validation import validate_commands
-from app.realms.classic.schemas import CoordinateSchema, ReservationCommandSchema
+from app.realms.classic.reservations.schemas import CoordinateSchema, ReservationCommandSchema
+from app.realms.classic.reservations.validation import validate_commands
 
 COMMAND_HAS_COORDINATE = {
     "LEVELING": True,

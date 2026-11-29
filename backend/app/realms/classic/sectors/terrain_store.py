@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.realms.classic.models import ClassicSector
+from app.realms.classic.sectors.models import ClassicSector
 
 
 def load_terrain(db: Session, sector_id: int) -> list[list[dict[str, object]]] | None:

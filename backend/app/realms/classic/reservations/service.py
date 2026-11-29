@@ -3,36 +3,18 @@ from collections.abc import Sequence
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import DomainValidationError, NotFoundError
-from app.realms.classic import terrain_store
-from app.realms.classic.command_validation import validate_commands
+from app.core.errors import DomainValidationError
 from app.realms.classic.config import MAX_COMMAND_RESERVATIONS
-from app.realms.classic.masters import CommandType
-from app.realms.classic.models import (
-    ClassicCommandMaster,
-    ClassicCommandReservation,
-    ClassicLayerMaster,
-    ClassicPeriod,
-    ClassicSector,
-)
-from app.realms.classic.schemas import (
+from app.realms.classic.masters.definitions import CommandType
+from app.realms.classic.masters.models import ClassicCommandMaster
+from app.realms.classic.reservations.models import ClassicCommandReservation
+from app.realms.classic.reservations.schemas import (
     CoordinateSchema,
-    LayerSchema,
-    PeriodStateResponse,
     ReservationCommandInput,
     ReservationCommandSchema,
-    SectorMapResponse,
-    SectorOverviewResponse,
-    SectorStatusSchema,
-    TerrainCellSchema,
 )
-
-
-def _get_sector_or_raise(db: Session, sector_id: int) -> ClassicSector:
-    sector = db.get(ClassicSector, sector_id)
-    if sector is None:
-        raise NotFoundError("指定されたセクターが見つかりません")
-    return sector
+from app.realms.classic.reservations.validation import validate_commands
+from app.realms.classic.sectors.queries import get_sector_or_raise
 
 
 def _load_command_masters(db: Session) -> dict[str, ClassicCommandMaster]:
@@ -65,24 +47,8 @@ def _to_reservation_schema(
     )
 
 
-def get_period_state(db: Session, realm_id: int, period_no: int) -> PeriodStateResponse:
-    """指定された開催（period）の状態を取得する。"""
-    period = db.scalar(
-        select(ClassicPeriod).where(
-            ClassicPeriod.realm_id == realm_id,
-            ClassicPeriod.period_no == period_no,
-        )
-    )
-    if period is None:
-        raise NotFoundError("指定された開催が見つかりません")
-
-    return PeriodStateResponse.model_validate(period)
-
-
-def get_sector_overview(db: Session, sector_id: int) -> SectorOverviewResponse:
-    """セクターのステータスと予約コマンド一覧を取得する。"""
-    sector = _get_sector_or_raise(db, sector_id)
-
+def list_reservation_commands(db: Session, sector_id: int) -> list[ReservationCommandSchema]:
+    """セクターの予約コマンド一覧をマスタ情報付きで取得する。"""
     reservations = db.scalars(
         select(ClassicCommandReservation)
         .where(ClassicCommandReservation.sector_id == sector_id)
@@ -90,49 +56,10 @@ def get_sector_overview(db: Session, sector_id: int) -> SectorOverviewResponse:
     ).all()
     command_masters = _load_command_masters(db)
 
-    commands = [
+    return [
         _to_reservation_schema(reservation, command_masters.get(reservation.command_code))
         for reservation in reservations
     ]
-
-    return SectorOverviewResponse(
-        sector_id=sector.sector_id,
-        status=SectorStatusSchema.model_validate(sector),
-        commands=commands,
-    )
-
-
-def get_sector_map(db: Session, sector_id: int) -> SectorMapResponse:
-    """セクターのマップ本体を取得する。"""
-    sector = _get_sector_or_raise(db, sector_id)
-
-    raw_terrain = terrain_store.load_terrain(db, sector_id)
-    if raw_terrain is None:
-        raise NotFoundError("指定されたセクターの地形データが見つかりません")
-
-    terrain_grid = [[TerrainCellSchema.model_validate(cell) for cell in row] for row in raw_terrain]
-
-    layers = [
-        LayerSchema(
-            id=layer.layer_id,
-            name=layer.name,
-            order=layer.display_order,
-            category=layer.category,
-        )
-        for layer in db.scalars(
-            select(ClassicLayerMaster).order_by(ClassicLayerMaster.display_order.asc())
-        ).all()
-    ]
-
-    return SectorMapResponse(
-        sector_id=sector.sector_id,
-        map_width=sector.map_width,
-        map_height=sector.map_height,
-        terrain_grid=terrain_grid,
-        objects=[],
-        units=[],
-        layers=layers,
-    )
 
 
 def replace_commands(
@@ -141,7 +68,7 @@ def replace_commands(
     commands: Sequence[ReservationCommandInput],
 ) -> list[ReservationCommandSchema]:
     """セクターの予約コマンドを検証し、順序を保持して一括入れ替え保存する。"""
-    sector = _get_sector_or_raise(db, sector_id)
+    sector = get_sector_or_raise(db, sector_id)
     command_masters = _load_command_masters(db)
     command_has_coordinate = {
         code: master.has_coordinate for code, master in command_masters.items()
