@@ -1,3 +1,5 @@
+import { use } from 'react';
+import { GameSessionStateContext } from '@/features/game-session';
 import type { ReservationCommand } from '../types';
 import { SectorSearchSelect } from './SectorSearchSelect';
 import type { SectorSearchOption } from './SectorSearchSelect';
@@ -20,7 +22,8 @@ export type CommandDetailEditorProps = {
 };
 
 export function CommandDetailEditor({ command, onUpdate, sectorOptions = [] }: CommandDetailEditorProps) {
-    const definition = resolveDefinition(command);
+    const sessionState = use(GameSessionStateContext);
+    const definition = resolveDefinition(command, sessionState?.commandDefinitions);
     const params = command.params ?? {};
     const targetSectorValue = typeof params.targetSector === 'string' ? params.targetSector : null;
 

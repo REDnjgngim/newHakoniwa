@@ -1,14 +1,16 @@
+import { useMemo } from 'react';
 import { HeaderStatusBar } from './features/sector-status';
 import { HexMapPreview } from './features/map';
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
 import { useGameSessionActions, useGameSessionState } from './features/game-session';
-import { getClassicTerrain } from './realms/classic';
+import { createTerrainResolver } from './realms/classic';
 
 export function App() {
-    const { sectorTerrain, sectorStatus, periodState, selectedCoordinate } = useGameSessionState();
+    const { sectorTerrain, sectorStatus, periodState, selectedCoordinate, terrainDefinitions } = useGameSessionState();
     const { selectTile } = useGameSessionActions();
+    const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
         <InspectorFrame>
@@ -30,11 +32,11 @@ export function App() {
                         <HexMapPreview
                             sector={sectorTerrain}
                             selectedCoord={selectedCoordinate}
-                            resolveTerrain={getClassicTerrain}
+                            resolveTerrain={resolveTerrain}
                             onSelect={(selection) => selectTile(selection ? selection.coord : null)}
                             sectorName={sectorStatus.name}
                         />
-                        <CommandInputPopupContainer resolveTerrain={getClassicTerrain} />
+                        <CommandInputPopupContainer resolveTerrain={resolveTerrain} />
                     </div>
                 </Inspector>
 

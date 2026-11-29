@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import DomainValidationError
 from app.realms.classic.config import MAX_COMMAND_RESERVATIONS
+from app.realms.classic.masters.cache import CachedCommandMaster, get_masters_snapshot
 from app.realms.classic.masters.definitions import CommandType
-from app.realms.classic.masters.models import ClassicCommandMaster
 from app.realms.classic.reservations.models import ClassicCommandReservation
 from app.realms.classic.reservations.schemas import (
     CoordinateSchema,
@@ -17,15 +17,9 @@ from app.realms.classic.reservations.validation import validate_commands
 from app.realms.classic.sectors.queries import get_sector_or_raise
 
 
-def _load_command_masters(db: Session) -> dict[str, ClassicCommandMaster]:
-    return {
-        master.command_code: master for master in db.scalars(select(ClassicCommandMaster)).all()
-    }
-
-
 def _to_reservation_schema(
     row: ClassicCommandReservation,
-    master: ClassicCommandMaster | None,
+    master: CachedCommandMaster | None,
 ) -> ReservationCommandSchema:
     command_name = master.name if master is not None else row.command_code
     command_type = master.command_type if master is not None else CommandType.NORMAL
@@ -54,10 +48,10 @@ def list_reservation_commands(db: Session, sector_id: int) -> list[ReservationCo
         .where(ClassicCommandReservation.sector_id == sector_id)
         .order_by(ClassicCommandReservation.position.asc())
     ).all()
-    command_masters = _load_command_masters(db)
+    snapshot = get_masters_snapshot(db)
 
     return [
-        _to_reservation_schema(reservation, command_masters.get(reservation.command_code))
+        _to_reservation_schema(reservation, snapshot.commands_by_code.get(reservation.command_code))
         for reservation in reservations
     ]
 
@@ -69,14 +63,11 @@ def replace_commands(
 ) -> list[ReservationCommandSchema]:
     """セクターの予約コマンドを検証し、順序を保持して一括入れ替え保存する。"""
     sector = get_sector_or_raise(db, sector_id)
-    command_masters = _load_command_masters(db)
-    command_has_coordinate = {
-        code: master.has_coordinate for code, master in command_masters.items()
-    }
+    snapshot = get_masters_snapshot(db)
 
     issue = validate_commands(
         commands=commands,
-        command_has_coordinate=command_has_coordinate,
+        command_has_coordinate=snapshot.command_has_coordinate,
         map_width=sector.map_width,
         map_height=sector.map_height,
         max_commands=MAX_COMMAND_RESERVATIONS,
@@ -112,5 +103,6 @@ def replace_commands(
 
     db.flush()
     return [
-        _to_reservation_schema(row, command_masters.get(row.command_code)) for row in saved_rows
+        _to_reservation_schema(row, snapshot.commands_by_code.get(row.command_code))
+        for row in saved_rows
     ]

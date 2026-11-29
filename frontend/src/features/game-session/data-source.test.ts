@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLASSIC_DEFAULT_PERIOD_NO, CLASSIC_DEFAULT_SECTOR_ID, CLASSIC_REALM_ID } from '@/realms/classic';
+import {
+    CLASSIC_COMMANDS,
+    CLASSIC_DEFAULT_PERIOD_NO,
+    CLASSIC_DEFAULT_SECTOR_ID,
+    CLASSIC_REALM_ID,
+    CLASSIC_TERRAINS,
+} from '@/realms/classic';
 import type { ReservationCommand } from '../command-reservation/types';
 import { createApiDataSource } from './api-data-source';
 import { mockDataSource } from './mock-data-source';
@@ -40,6 +46,9 @@ describe('SessionDataSource', () => {
                 value: session.sectorOptions[0].value,
                 label: session.sectorOptions[0].label,
             });
+            expect(session.commandDefinitions).toEqual(CLASSIC_COMMANDS);
+            expect(session.terrainDefinitions).toEqual(CLASSIC_TERRAINS);
+            expect(fetchMock).not.toHaveBeenCalled();
 
             await expect(mockDataSource.saveCommands([makeCommand()])).resolves.toBeUndefined();
         });
@@ -77,6 +86,13 @@ describe('SessionDataSource', () => {
                 objects: [],
                 units: [],
             };
+            const mastersPayload = {
+                terrains: [{ terrainType: 'sea', name: 'サーバー海' }],
+                layers: [{ id: 1, name: '地形', order: 0, category: 'terrain' }],
+                commands: [
+                    { commandCode: 'RECLAIM', name: 'サーバー埋め立て', commandType: 'fast', hasCoordinate: true },
+                ],
+            };
 
             fetchMock.mockImplementation((input) => {
                 const url = String(input);
@@ -89,18 +105,29 @@ describe('SessionDataSource', () => {
                 if (url === `/api/realms/${CLASSIC_REALM_ID}/sectors/${CLASSIC_DEFAULT_SECTOR_ID}/map`) {
                     return Promise.resolve(new Response(JSON.stringify(mapPayload), { status: 200 }));
                 }
+                if (url === `/api/realms/${CLASSIC_REALM_ID}/masters`) {
+                    return Promise.resolve(new Response(JSON.stringify(mastersPayload), { status: 200 }));
+                }
                 return Promise.reject(new Error(`Unexpected URL: ${url}`));
             });
 
             const dataSource = createApiDataSource();
             const session = await dataSource.load();
 
-            expect(fetchMock).toHaveBeenCalledTimes(3);
+            expect(fetchMock).toHaveBeenCalledTimes(4);
             expect(session.periodState).toEqual(periodPayload);
             expect(session.sectorStatus).toEqual(overviewPayload.status);
             expect(session.commands).toEqual(overviewPayload.commands);
             expect(session.sectorTerrain).toEqual(mapPayload);
             expect(session.sectorOptions.length).toBeGreaterThan(0);
+            expect(session.terrainDefinitions[0]).toMatchObject({ type: 'sea', name: 'サーバー海' });
+            expect(session.commandDefinitions[0]).toMatchObject({
+                commandCode: 'RECLAIM',
+                name: 'サーバー埋め立て',
+                commandType: 'fast',
+                hasCoordinate: true,
+                cost: 150,
+            });
         });
 
         it('saveCommands() が指定 realmId / sectorId で PUT 保存を呼び出す', async () => {

@@ -1,3 +1,4 @@
+import { CLASSIC_COMMANDS, CLASSIC_TERRAINS } from '@/realms/classic';
 import { sectorTerrain } from '../map/mocks/sector-terrain';
 import { mockPeriodState, mockSectorStatus } from '../sector-status/mocks/sector-status';
 import { mockReservationCommands, mockSectors } from '../command-reservation/mocks/command-reservation';
@@ -14,6 +15,8 @@ export const mockDataSource: SessionDataSource = {
                 value: sector.name,
                 label: sector.name,
             })),
+            commandDefinitions: CLASSIC_COMMANDS,
+            terrainDefinitions: [...CLASSIC_TERRAINS],
         };
     },
     async saveCommands() {

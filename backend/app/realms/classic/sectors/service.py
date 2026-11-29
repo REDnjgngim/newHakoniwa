@@ -1,8 +1,7 @@
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
-from app.realms.classic.masters.models import ClassicLayerMaster
+from app.realms.classic.masters.cache import get_masters_snapshot
 from app.realms.classic.reservations.service import list_reservation_commands
 from app.realms.classic.sectors import terrain_store
 from app.realms.classic.sectors.queries import get_sector_or_raise
@@ -44,9 +43,7 @@ def get_sector_map(db: Session, sector_id: int) -> SectorMapResponse:
             order=layer.display_order,
             category=layer.category,
         )
-        for layer in db.scalars(
-            select(ClassicLayerMaster).order_by(ClassicLayerMaster.display_order.asc())
-        ).all()
+        for layer in get_masters_snapshot(db).layers
     ]
 
     return SectorMapResponse(

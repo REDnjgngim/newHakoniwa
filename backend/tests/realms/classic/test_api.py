@@ -371,3 +371,45 @@ def test_sector_endpoints_reject_sector_belonging_to_another_realm(
         select(ClassicCommandReservation).where(ClassicCommandReservation.sector_id == 2)
     ).all()
     assert [cmd.command_uid for cmd in remaining_commands] == ["other-realm-cmd"]
+
+
+def test_get_classic_masters_returns_200_and_404_for_unknown_realm(
+    seeded_client: TestClient,
+    seeded_db: Session,
+) -> None:
+    """マスタ一覧取得が 200 で camelCase 応答を返し、不正 realm で 404 を返すことを確認する。"""
+    seeded_db.add(
+        ClassicLayerMaster(
+            layer_id=5,
+            name="地下",
+            category="underground",
+            display_order=5,
+        )
+    )
+    seeded_db.commit()
+
+    response = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/masters")
+    assert response.status_code == 200
+    body = response.json()
+
+    assert len(body["terrains"]) == 5
+    assert {"terrainType": "sea", "name": "海"} in body["terrains"]
+
+    layers = body["layers"]
+    assert [layer["id"] for layer in layers] == [5, 10]
+    assert [layer["order"] for layer in layers] == [5, 10]
+    assert layers[0] == {"id": 5, "name": "地下", "order": 5, "category": "underground"}
+
+    assert len(body["commands"]) == 10
+    recruit = next(cmd for cmd in body["commands"] if cmd["commandCode"] == "RECRUIT")
+    assert recruit == {
+        "commandCode": "RECRUIT",
+        "name": "誘致活動",
+        "commandType": "normal",
+        "hasCoordinate": False,
+    }
+
+    wrong_realm = seeded_client.get("/api/realms/9999/masters")
+    assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+    assert "details" not in wrong_realm.json()["error"]

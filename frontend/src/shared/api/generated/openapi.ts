@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/realms/{realm_id}/masters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Classic Masters
+         * @description クラシック箱庭の地形・レイヤー・コマンドマスタ一覧を返却する。
+         */
+        get: operations["get_classic_masters_api_realms__realm_id__masters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/{realm_id}/periods/{period_no}": {
         parameters: {
             query?: never;
@@ -109,6 +129,31 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ClassicMastersResponse
+         * @description クラシック箱庭のマスタ一覧レスポンス。
+         */
+        ClassicMastersResponse: {
+            /** Terrains */
+            terrains: components["schemas"]["TerrainMasterSchema"][];
+            /** Layers */
+            layers: components["schemas"]["LayerMasterSchema"][];
+            /** Commands */
+            commands: components["schemas"]["CommandMasterSchema"][];
+        };
+        /**
+         * CommandMasterSchema
+         * @description コマンドマスタレスポンス項目。
+         */
+        CommandMasterSchema: {
+            /** Commandcode */
+            commandCode: string;
+            /** Name */
+            name: string;
+            commandType: components["schemas"]["CommandType"];
+            /** Hascoordinate */
+            hasCoordinate: boolean;
+        };
+        /**
          * CommandType
          * @description コマンド種別。
          * @enum {string}
@@ -144,6 +189,20 @@ export interface components {
          */
         ErrorResponseSchema: {
             error: components["schemas"]["ErrorDetailSchema"];
+        };
+        /**
+         * LayerMasterSchema
+         * @description レイヤーマスタレスポンス項目。
+         */
+        LayerMasterSchema: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Order */
+            order: number;
+            /** Category */
+            category: string;
         };
         /**
          * LayerSchema
@@ -309,6 +368,16 @@ export interface components {
             /** Hasimpactmark */
             hasImpactMark?: boolean | null;
         };
+        /**
+         * TerrainMasterSchema
+         * @description 地形マスタレスポンス項目。
+         */
+        TerrainMasterSchema: {
+            /** Terraintype */
+            terrainType: string;
+            /** Name */
+            name: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -318,6 +387,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_classic_masters_api_realms__realm_id__masters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                realm_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassicMastersResponse"];
+                };
+            };
+            /** @description リソースが見つかりません */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+            /** @description バリデーションエラー */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+        };
+    };
     get_period_state_api_realms__realm_id__periods__period_no__get: {
         parameters: {
             query?: never;

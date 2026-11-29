@@ -1,6 +1,6 @@
 from app.core.db.base import Base
 from app.realms.classic.config import CLASSIC_REALM_ID
-from app.realms.registry import REALMS, register_all_realm_models
+from app.realms.registry import REALMS, get_realm_by_id, register_all_realm_models
 
 
 def test_realms_registry_contains_classic_realm() -> None:
@@ -24,3 +24,13 @@ def test_register_all_realm_models_populates_metadata() -> None:
         "classic_command_reservations",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
+
+
+def test_get_realm_by_id_returns_matching_realm_or_none() -> None:
+    """get_realm_by_id が一致する realm 定義または None を返すことを確認する。"""
+    classic = get_realm_by_id(CLASSIC_REALM_ID)
+    assert classic is not None
+    assert classic.realm_id == CLASSIC_REALM_ID
+    assert classic.slug == "classic"
+
+    assert get_realm_by_id(9999) is None

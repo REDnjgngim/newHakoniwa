@@ -5,6 +5,59 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/realms/{realm_id}/masters": {
+      "get": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Get Classic Masters",
+        "description": "クラシック箱庭の地形・レイヤー・コマンドマスタ一覧を返却する。",
+        "operationId": "get_classic_masters_api_realms__realm_id__masters_get",
+        "parameters": [
+          {
+            "name": "realm_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Realm Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassicMastersResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/{realm_id}/periods/{period_no}": {
       "get": {
         "tags": [
@@ -289,6 +342,67 @@
   },
   "components": {
     "schemas": {
+      "ClassicMastersResponse": {
+        "properties": {
+          "terrains": {
+            "items": {
+              "$ref": "#/components/schemas/TerrainMasterSchema"
+            },
+            "type": "array",
+            "title": "Terrains"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerMasterSchema"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/CommandMasterSchema"
+            },
+            "type": "array",
+            "title": "Commands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terrains",
+          "layers",
+          "commands"
+        ],
+        "title": "ClassicMastersResponse",
+        "description": "クラシック箱庭のマスタ一覧レスポンス。"
+      },
+      "CommandMasterSchema": {
+        "properties": {
+          "commandCode": {
+            "type": "string",
+            "title": "Commandcode"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "commandType": {
+            "$ref": "#/components/schemas/CommandType"
+          },
+          "hasCoordinate": {
+            "type": "boolean",
+            "title": "Hascoordinate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commandCode",
+          "name",
+          "commandType",
+          "hasCoordinate"
+        ],
+        "title": "CommandMasterSchema",
+        "description": "コマンドマスタレスポンス項目。"
+      },
       "CommandType": {
         "type": "string",
         "enum": [
@@ -364,6 +478,35 @@
         ],
         "title": "ErrorResponseSchema",
         "description": "全エンドポイント共通のエラーレスポンス。"
+      },
+      "LayerMasterSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "order",
+          "category"
+        ],
+        "title": "LayerMasterSchema",
+        "description": "レイヤーマスタレスポンス項目。"
       },
       "LayerSchema": {
         "properties": {
@@ -825,6 +968,25 @@
         ],
         "title": "TerrainCellSchema",
         "description": "地形セル情報。"
+      },
+      "TerrainMasterSchema": {
+        "properties": {
+          "terrainType": {
+            "type": "string",
+            "title": "Terraintype"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terrainType",
+          "name"
+        ],
+        "title": "TerrainMasterSchema",
+        "description": "地形マスタレスポンス項目。"
       }
     }
   }

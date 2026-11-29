@@ -23,6 +23,22 @@ describe('command-detail-logic', () => {
     it('resolveDefinition: code 優先', () => {
         expect(resolveDefinition(cmd)?.commandCode).toBe('MISSILE_NORMAL');
     });
+    it('resolveDefinition: commandDefinitions 指定時は渡された配列から解決する', () => {
+        const customDefinitions = [
+            {
+                commandCode: 'MISSILE_NORMAL',
+                name: 'カスタムミサイル',
+                commandType: 'fast' as const,
+                hasCoordinate: true,
+                cost: 50,
+                parameterSchemas: [],
+                estimatedTurn: 0,
+                estimatedFundsDelta: 0,
+            },
+        ];
+        expect(resolveDefinition(cmd, customDefinitions)?.name).toBe('カスタムミサイル');
+        expect(resolveDefinition({ ...cmd, commandCode: 'RECLAIM' }, customDefinitions)).toBeUndefined();
+    });
     it('clampSliderValue: NaN→min', () => {
         expect(clampSliderValue(NaN, 1, 5)).toBe(1);
     });

@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy.orm import Session
 
 from app.core.db.base import Base
+from app.realms.classic.masters.cache import invalidate_masters_cache
 from app.realms.classic.masters.definitions import (
     COMMAND_MASTERS,
     LAYER_MASTERS,
@@ -30,3 +31,5 @@ def upsert_masters(db: Session) -> None:
     upsert_all(db, ClassicTerrainMaster, TERRAIN_MASTERS)
     upsert_all(db, ClassicLayerMaster, LAYER_MASTERS)
     upsert_all(db, ClassicCommandMaster, COMMAND_MASTERS)
+    db.flush()
+    invalidate_masters_cache()

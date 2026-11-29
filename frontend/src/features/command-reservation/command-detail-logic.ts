@@ -9,7 +9,13 @@ import type {
 } from './command-definition-types';
 import type { SectorSearchOption } from './components/SectorSearchSelect';
 
-export function resolveDefinition(command: ReservationCommand): CommandDefinition | undefined {
+export function resolveDefinition(
+    command: ReservationCommand,
+    commandDefinitions?: readonly CommandDefinition[]
+): CommandDefinition | undefined {
+    if (commandDefinitions) {
+        return commandDefinitions.find((def) => def.commandCode === command.commandCode);
+    }
     return getCommandDefinition(command.commandCode);
 }
 

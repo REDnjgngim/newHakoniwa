@@ -21,6 +21,8 @@ async function bootstrap() {
                 initialPeriodState={initialSession.periodState}
                 initialCommands={initialSession.commands}
                 initialSectorOptions={initialSession.sectorOptions}
+                initialCommandDefinitions={initialSession.commandDefinitions}
+                initialTerrainDefinitions={initialSession.terrainDefinitions}
                 onSaveCommands={dataSource.saveCommands}
             >
                 <App />

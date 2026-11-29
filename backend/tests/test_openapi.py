@@ -13,11 +13,17 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     assert "ErrorDetailSchema" in schemas
     assert "ErrorResponseSchema" in schemas
     assert "ReservationCommandInput" in schemas
+    assert "ClassicMastersResponse" in schemas
     assert "HTTPValidationError" not in schemas
 
     input_props = schemas["ReservationCommandInput"]["properties"]
     assert "name" not in input_props
     assert "commandType" not in input_props
+
+    get_masters = schema["paths"]["/api/realms/{realm_id}/masters"]["get"]
+    assert get_masters["responses"]["404"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ErrorResponseSchema"
+    }
 
     put_commands = schema["paths"]["/api/realms/{realm_id}/sectors/{sector_id}/commands"]["put"]
     for status_code in ("404", "422"):

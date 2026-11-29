@@ -10,10 +10,19 @@ from sqlalchemy.pool import ConnectionPoolEntry, StaticPool
 from app.core.db.base import Base
 from app.core.db.session import get_db
 from app.main import app
+from app.realms.classic.masters.cache import reset_masters_cache
 from app.realms.classic.seed import seed_classic
 from app.realms.registry import register_all_realm_models
 
 register_all_realm_models()
+
+
+@pytest.fixture(autouse=True)
+def _reset_classic_masters_cache() -> Generator[None]:
+    """テスト間でマスタキャッシュが残留しないよう前後でリセットする。"""
+    reset_masters_cache()
+    yield
+    reset_masters_cache()
 
 
 def _create_in_memory_engine() -> Engine:

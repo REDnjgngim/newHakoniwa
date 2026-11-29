@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Coordinate, SectorData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
 import type { SectorStatus } from '../sector-status/types';
+import type { CommandDefinition } from '../command-reservation/command-definition-types';
 import type { ReservationCommand, SectorSearchOption } from '../command-reservation/types';
 
 export type InitialSession = {
@@ -10,6 +11,8 @@ export type InitialSession = {
     periodState: PeriodState;
     commands: ReservationCommand[];
     sectorOptions: SectorSearchOption[];
+    commandDefinitions: CommandDefinition[];
+    terrainDefinitions: TerrainDefinition[];
 };
 
 export type SessionDataSource = {
@@ -32,6 +35,10 @@ export type GameSessionState = {
     commands: ReservationCommand[];
     /** 目標セクター選択肢 */
     sectorOptions: SectorSearchOption[];
+    /** コマンド定義一覧 */
+    commandDefinitions: CommandDefinition[];
+    /** 地形定義一覧 */
+    terrainDefinitions: TerrainDefinition[];
 };
 
 export type GameSessionActions = {
@@ -74,5 +81,7 @@ export type GameSessionProviderProps = {
     initialPeriodState?: PeriodState;
     initialCommands?: ReservationCommand[];
     initialSectorOptions?: SectorSearchOption[];
+    initialCommandDefinitions?: CommandDefinition[];
+    initialTerrainDefinitions?: TerrainDefinition[];
     onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;
 };
