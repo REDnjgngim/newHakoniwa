@@ -114,4 +114,37 @@ describe('CommandReservationPanel', () => {
         expect(await screen.findByText('予約を登録しました')).toBeInTheDocument();
         expect(errorSpy).not.toHaveBeenCalled();
     });
+
+    it('initialSectorOptions で渡した選択肢が CommandList 内の SectorSearchSelect に反映される', () => {
+        const missileCommand: ReservationCommand = {
+            id: 'cmd-missile',
+            commandCode: 'MISSILE_NORMAL',
+            commandType: 'normal',
+            name: 'ミサイル発射',
+            estimatedTurn: 1,
+            estimatedFundsDelta: -200,
+            params: {
+                targetSector: '注入テスト島B',
+            },
+        };
+
+        render(
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                initialCommands={[missileCommand]}
+                initialSectorOptions={[
+                    { value: '注入テスト島A', label: '注入テスト島A' },
+                    { value: '注入テスト島B', label: '注入テスト島B' },
+                ]}
+            >
+                <CommandReservationPanel />
+            </GameSessionProvider>
+        );
+
+        fireEvent.click(screen.getByTestId('toggle-all-button'));
+
+        expect(screen.getByRole('option', { name: '注入テスト島A' })).toBeInTheDocument();
+        expect(screen.getByRole('option', { name: '注入テスト島B' })).toBeInTheDocument();
+    });
 });

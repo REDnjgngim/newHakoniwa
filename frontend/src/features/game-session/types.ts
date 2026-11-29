@@ -2,7 +2,22 @@ import type { ReactNode } from 'react';
 import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
 import type { SectorStatus } from '../sector-status/types';
-import type { ReservationCommand } from '../command-reservation/types';
+import type { ReservationCommand, SectorSearchOption } from '../command-reservation/types';
+
+export type InitialSession = {
+    sectorTerrain: SectorData;
+    sectorStatus: SectorStatus;
+    periodState: PeriodState;
+    commands: ReservationCommand[];
+    sectorOptions: SectorSearchOption[];
+};
+
+export type SessionDataSource = {
+    /** セッション開始に必要な初期データを読み込む */
+    load: () => Promise<InitialSession>;
+    /** 予約コマンド一覧を永続化する */
+    saveCommands: (commands: ReservationCommand[]) => Promise<void>;
+};
 
 export type GameSessionState = {
     /** マップ上で現在選択されているHex座標（未選択時は null） */
@@ -15,6 +30,8 @@ export type GameSessionState = {
     periodState: PeriodState;
     /** 予約コマンドリスト */
     commands: ReservationCommand[];
+    /** 目標セクター選択肢 */
+    sectorOptions: SectorSearchOption[];
 };
 
 export type GameSessionActions = {
@@ -40,7 +57,7 @@ export type GameSessionActions = {
     /** 変更があるか */
     isDirty: boolean;
     /** 保存済みマーク */
-    markSaved: () => void;
+    markSaved: (snapshot?: ReservationCommand[]) => void;
     /** 予約コマンドを保存する */
     saveCommands: () => Promise<void>;
     /** コマンドリセット */
@@ -56,5 +73,6 @@ export type GameSessionProviderProps = {
     initialSectorStatus: SectorStatus;
     initialPeriodState?: PeriodState;
     initialCommands?: ReservationCommand[];
+    initialSectorOptions?: SectorSearchOption[];
     onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;
 };

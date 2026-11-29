@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
+import { CLASSIC_DEFAULT_PERIOD_NO, CLASSIC_REALM_ID } from '@/realms/classic';
 import type { Coordinate, SectorData } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
+import type { SectorSearchOption } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
 import { GameSessionStateContext, GameSessionActionsContext } from './context';
 import type { GameSessionProviderProps, GameSessionStateContextValue, GameSessionActionsContextValue } from './types';
 
 const DEFAULT_PERIOD_STATE: PeriodState = {
-    realmId: 8520,
-    periodNo: 1,
+    realmId: CLASSIC_REALM_ID,
+    periodNo: CLASSIC_DEFAULT_PERIOD_NO,
     globalTurn: 0,
     nextTurnAt: '1970-01-01T00:00:00.000Z',
 };
@@ -19,12 +21,14 @@ export function GameSessionProvider({
     initialSectorStatus,
     initialPeriodState = DEFAULT_PERIOD_STATE,
     initialCommands = [],
+    initialSectorOptions = [],
     onSaveCommands,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
     const [sectorTerrain] = useState<SectorData>(initialSector);
     const [sectorStatus] = useState<SectorStatus>(initialSectorStatus);
     const [periodState] = useState<PeriodState>(initialPeriodState);
+    const [sectorOptions] = useState<SectorSearchOption[]>(initialSectorOptions);
 
     const history = useReservationHistory(initialCommands);
     const { commands, markSaved } = history;
@@ -34,8 +38,9 @@ export function GameSessionProvider({
     }, []);
 
     const saveCommands = useCallback(async () => {
-        await onSaveCommands?.(commands);
-        markSaved();
+        const snapshot = commands;
+        await onSaveCommands?.(snapshot);
+        markSaved(snapshot);
     }, [onSaveCommands, commands, markSaved]);
 
     const stateValue: GameSessionStateContextValue = useMemo(
@@ -45,8 +50,9 @@ export function GameSessionProvider({
             sectorStatus,
             periodState,
             commands: history.commands,
+            sectorOptions,
         }),
-        [selectedCoordinate, sectorTerrain, sectorStatus, periodState, history.commands]
+        [selectedCoordinate, sectorTerrain, sectorStatus, periodState, history.commands, sectorOptions]
     );
 
     const actionsValue: GameSessionActionsContextValue = useMemo(

@@ -1,0 +1,3 @@
+export const CLASSIC_REALM_ID = 8520;
+export const CLASSIC_DEFAULT_PERIOD_NO = 1;
+export const CLASSIC_DEFAULT_SECTOR_ID = 1;

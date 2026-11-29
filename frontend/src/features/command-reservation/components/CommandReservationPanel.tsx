@@ -7,14 +7,13 @@ import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
 import { PanelFooter } from './PanelFooter';
 import { ToastNotification } from './ToastNotification';
-import { mockSectors } from '../mocks/command-reservation';
 
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
 };
 
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
-    const { commands, sectorTerrain } = useGameSessionState();
+    const { commands, sectorTerrain, sectorOptions } = useGameSessionState();
     const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, saveCommands } =
         useGameSessionActions();
     // タブ選択状態（デフォルト「予約」）
@@ -109,7 +108,7 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         onSelectCommand={handleSelectCommand}
                         onUpdateCommand={updateCommand}
                         onDeleteCommand={deleteCommand}
-                        sectorOptions={mockSectors.map((s) => ({ value: s.name, label: s.name }))}
+                        sectorOptions={sectorOptions}
                         onReorderCommands={reorderCommandsById}
                     />
                     <PanelFooter

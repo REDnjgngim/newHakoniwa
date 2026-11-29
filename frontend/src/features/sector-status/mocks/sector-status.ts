@@ -1,3 +1,4 @@
+import { CLASSIC_DEFAULT_PERIOD_NO, CLASSIC_REALM_ID } from '@/realms/classic';
 import type { PeriodState } from '@/shared/period-types';
 import type { SectorStatus } from '../types';
 
@@ -7,8 +8,8 @@ import type { SectorStatus } from '../types';
 // ============================================================================
 
 export const mockPeriodState: PeriodState = {
-    realmId: 8520,
-    periodNo: 1,
+    realmId: CLASSIC_REALM_ID,
+    periodNo: CLASSIC_DEFAULT_PERIOD_NO,
     globalTurn: 12345,
     nextTurnAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
 };

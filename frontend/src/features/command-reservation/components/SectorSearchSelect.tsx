@@ -1,7 +1,6 @@
-export type SectorSearchOption = {
-    value: string;
-    label: string;
-};
+import type { SectorSearchOption } from '../types';
+
+export type { SectorSearchOption };
 
 export function SectorSearchSelect({
     options,
