@@ -15,6 +15,7 @@ import {
 import type { HoverState, MapSelection, OnSelectTile, ResolvedMapSettings, ViewState } from '..';
 import { TerrainBubble } from './TerrainBubble';
 import { useTerrainBubble } from '../hooks/use-terrain-bubble';
+import { useThrottledRender } from '../hooks/use-throttled-render';
 
 // ============================================================================
 // マップ本体（地形レイヤーとオーバーレイレイヤーの2枚のcanvas）。
@@ -87,11 +88,15 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
 
     const { cursorLoop, handleHoverChange } = useMapAnimations({
         selectedTileRef,
+        cursorAnimStartRef,
+        cursorConfig: settings.cornerCursor,
         hoverFadeStartRef,
         hoverStateRef,
         fadeDurationMs: settings.hoverGrid.fadeDurationMs,
         renderOverlay,
     });
+
+    const { scheduleRender, flushRender } = useThrottledRender(renderAll);
 
     const { handleTileConfirm, clearSelection } = useTileSelection({
         selectedCoord,
@@ -142,9 +147,9 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
                 );
             }
 
-            renderAll();
+            flushRender();
         },
-        [initView, renderAll, panLimitMode, mapWidth, mapHeight, baseTileSize]
+        [initView, flushRender, panLimitMode, mapWidth, mapHeight, baseTileSize]
     );
 
     // InspectorFrame が full-screen を担うため、container 側の上限は実質撤廃する
@@ -155,9 +160,9 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     );
 
     const handleViewChange = useCallback(() => {
-        renderAll();
+        scheduleRender();
         onViewChange();
-    }, [renderAll, onViewChange]);
+    }, [scheduleRender, onViewChange]);
 
     const { handlePointerDown, handlePointerMove, handlePointerUp, isDraggingRef } = usePointerPanZoom(
         containerRef,
