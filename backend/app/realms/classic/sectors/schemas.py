@@ -1,6 +1,7 @@
 from pydantic import Field
 
 from app.core.api.schemas import CamelModel
+from app.realms.classic.masters.schemas import LayerMasterSchema
 from app.realms.classic.reservations.schemas import ReservationCommandSchema
 
 
@@ -9,15 +10,6 @@ class TerrainCellSchema(CamelModel):
 
     type: str
     has_impact_mark: bool | None = None
-
-
-class LayerSchema(CamelModel):
-    """レイヤー定義情報。"""
-
-    id: int
-    name: str
-    order: int
-    category: str | None = None
 
 
 class SectorMapResponse(CamelModel):
@@ -29,7 +21,7 @@ class SectorMapResponse(CamelModel):
     terrain_grid: list[list[TerrainCellSchema]]
     objects: list[dict[str, object]] = Field(default_factory=list)
     units: list[dict[str, object]] = Field(default_factory=list)
-    layers: list[LayerSchema] | None = None
+    layers: list[LayerMasterSchema] | None = None
 
 
 class SectorStatusSchema(CamelModel):

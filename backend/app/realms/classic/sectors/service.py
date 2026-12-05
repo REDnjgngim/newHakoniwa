@@ -2,11 +2,11 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
 from app.realms.classic.masters.cache import get_masters_snapshot
+from app.realms.classic.masters.schemas import LayerMasterSchema
 from app.realms.classic.reservations.service import list_reservation_commands
 from app.realms.classic.sectors import terrain_store
 from app.realms.classic.sectors.models import ClassicSector
 from app.realms.classic.sectors.schemas import (
-    LayerSchema,
     SectorMapResponse,
     SectorOverviewResponse,
     SectorStatusSchema,
@@ -34,7 +34,7 @@ def get_sector_map(db: Session, sector: ClassicSector) -> SectorMapResponse:
     terrain_grid = [[TerrainCellSchema.model_validate(cell) for cell in row] for row in raw_terrain]
 
     layers = [
-        LayerSchema(
+        LayerMasterSchema(
             id=layer.layer_id,
             name=layer.name,
             order=layer.display_order,

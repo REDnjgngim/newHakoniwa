@@ -15,8 +15,11 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     assert "ErrorResponseSchema" in schemas
     assert "ReservationCommandInput" in schemas
     assert "ClassicMastersResponse" in schemas
+    assert "LayerMasterSchema" in schemas
+    assert "LayerSchema" not in schemas
     assert "HTTPValidationError" not in schemas
 
+    assert schemas["ReservationCommandInput"].get("additionalProperties") is False
     input_props = schemas["ReservationCommandInput"]["properties"]
     assert "name" not in input_props
     assert "commandType" not in input_props

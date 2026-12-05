@@ -1,3 +1,4 @@
+from app.realms.classic.masters.definitions import CommandType
 from app.realms.classic.reservations.schemas import CoordinateSchema, ReservationCommandSchema
 from app.realms.classic.reservations.validation import validate_commands
 
@@ -15,7 +16,7 @@ def _make_command(
     return ReservationCommandSchema(
         id=command_id,
         command_code=command_code,
-        command_type="normal",
+        command_type=CommandType.NORMAL,
         name="テストコマンド",
         coordinate=(
             CoordinateSchema(x=coordinate[0], y=coordinate[1]) if coordinate is not None else None

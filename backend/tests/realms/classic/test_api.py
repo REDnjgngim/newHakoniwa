@@ -16,16 +16,12 @@ def _command_payload(
     command_code: str = "LEVELING",
     coordinate: dict[str, int] | None = None,
     *,
-    name: str = "クライアント指定の仮名称",
-    command_type: str = "fast",
     summary_text: str | None = None,
     params: dict[str, bool | int | float | str] | None = None,
 ) -> dict[str, object]:
     payload: dict[str, object] = {
         "id": command_id,
         "commandCode": command_code,
-        "commandType": command_type,
-        "name": name,
         "estimatedTurn": 1,
         "estimatedFundsDelta": -100,
     }
@@ -138,15 +134,11 @@ def test_put_and_get_commands_preserve_order_master_fields_and_clear(
                 "cmd-2",
                 "RECRUIT",
                 coordinate=None,
-                name="偽のコマンド名",
-                command_type="fast",
             ),
             _command_payload(
                 "cmd-1",
                 "LEVELING_FAST",
                 coordinate={"x": 2, "y": 3},
-                name="別の偽名",
-                command_type="normal",
                 summary_text="(2,3) へ地ならし",
                 params={"target": "plains"},
             ),
@@ -413,3 +405,41 @@ def test_get_classic_masters_returns_200_and_404_for_unknown_realm(
     assert wrong_realm.status_code == 404
     assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
     assert "details" not in wrong_realm.json()["error"]
+
+
+def test_put_commands_rejects_extra_fields(seeded_client: TestClient) -> None:
+    """name / commandType や未知フィールドを含む入力が 422 で拒否されることを確認する。"""
+    payloads = [
+        {
+            "commands": [
+                {
+                    "id": "extra-master-fields",
+                    "commandCode": "RECRUIT",
+                    "name": "誘致活動",
+                    "commandType": "normal",
+                    "estimatedTurn": 1,
+                    "estimatedFundsDelta": -100,
+                }
+            ]
+        },
+        {
+            "commands": [
+                {
+                    "id": "unknown-field",
+                    "commandCode": "RECRUIT",
+                    "unexpectedKey": "nope",
+                    "estimatedTurn": 1,
+                    "estimatedFundsDelta": -100,
+                }
+            ]
+        },
+    ]
+    for payload in payloads:
+        response = seeded_client.put(
+            f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+            json=payload,
+        )
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert error["code"] == "REQUEST_VALIDATION_ERROR"
+        assert isinstance(error["details"]["errors"], list)

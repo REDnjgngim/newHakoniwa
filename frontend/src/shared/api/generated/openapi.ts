@@ -205,20 +205,6 @@ export interface components {
             category: string;
         };
         /**
-         * LayerSchema
-         * @description レイヤー定義情報。
-         */
-        LayerSchema: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Order */
-            order: number;
-            /** Category */
-            category?: string | null;
-        };
-        /**
          * PeriodStateResponse
          * @description 開催（period）の状態レスポンス。
          */
@@ -276,8 +262,7 @@ export interface components {
             params?: {
                 [key: string]: boolean | number | string;
             } | null;
-            /** Commandtype */
-            commandType: components["schemas"]["CommandType"] | ("normal" | "fast");
+            commandType: components["schemas"]["CommandType"];
             /** Name */
             name: string;
         };
@@ -319,7 +304,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Layers */
-            layers?: components["schemas"]["LayerSchema"][] | null;
+            layers?: components["schemas"]["LayerMasterSchema"][] | null;
         };
         /**
          * SectorOverviewResponse

@@ -461,41 +461,6 @@
         "title": "LayerMasterSchema",
         "description": "レイヤーマスタレスポンス項目。"
       },
-      "LayerSchema": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "order": {
-            "type": "integer",
-            "title": "Order"
-          },
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "order"
-        ],
-        "title": "LayerSchema",
-        "description": "レイヤー定義情報。"
-      },
       "PeriodStateResponse": {
         "properties": {
           "realmId": {
@@ -596,6 +561,7 @@
             "title": "Params"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
@@ -676,25 +642,14 @@
             "title": "Params"
           },
           "commandType": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CommandType"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "normal",
-                  "fast"
-                ]
-              }
-            ],
-            "title": "Commandtype"
+            "$ref": "#/components/schemas/CommandType"
           },
           "name": {
             "type": "string",
             "title": "Name"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
@@ -785,7 +740,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/LayerSchema"
+                  "$ref": "#/components/schemas/LayerMasterSchema"
                 },
                 "type": "array"
               },
