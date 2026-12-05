@@ -1,5 +1,4 @@
-import { use } from 'react';
-import { GameSessionStateContext } from '@/features/game-session';
+import type { TerrainDefinition } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../types';
 import { SectorSearchSelect } from './SectorSearchSelect';
 import type { SectorSearchOption } from './SectorSearchSelect';
@@ -13,17 +12,29 @@ import {
     computeSliderUpdate,
     toNumberParam,
 } from '../command-detail-logic';
-import type { ParameterSchema, SliderParamSchema, SelectParamSchema } from '../command-definition-types';
+import type {
+    CommandDefinition,
+    ParameterSchema,
+    SliderParamSchema,
+    SelectParamSchema,
+} from '../command-definition-types';
 
 export type CommandDetailEditorProps = {
     command: ReservationCommand;
     onUpdate: (updatedCommand: ReservationCommand) => void;
     sectorOptions?: SectorSearchOption[];
+    commandDefinitions?: readonly CommandDefinition[];
+    terrainDefinitions?: readonly TerrainDefinition[];
 };
 
-export function CommandDetailEditor({ command, onUpdate, sectorOptions = [] }: CommandDetailEditorProps) {
-    const sessionState = use(GameSessionStateContext);
-    const definition = resolveDefinition(command, sessionState?.commandDefinitions);
+export function CommandDetailEditor({
+    command,
+    onUpdate,
+    sectorOptions = [],
+    commandDefinitions,
+    terrainDefinitions,
+}: CommandDetailEditorProps) {
+    const definition = resolveDefinition(command, commandDefinitions);
     const params = command.params ?? {};
     const targetSectorValue = typeof params.targetSector === 'string' ? params.targetSector : null;
 
@@ -56,7 +67,7 @@ export function CommandDetailEditor({ command, onUpdate, sectorOptions = [] }: C
             className="w-full space-y-2 py-1 text-left text-white"
             onClick={(e) => e.stopPropagation()}
         >
-            <HeaderRow command={command} onSelect={handleCoordSelect} />
+            <HeaderRow command={command} onSelect={handleCoordSelect} terrainDefinitions={terrainDefinitions} />
             {schemas.map((schema) => {
                 if (schema.kind === 'slider') {
                     const scale = schema.scale ?? 1;
@@ -145,9 +156,11 @@ export function CommandDetailEditor({ command, onUpdate, sectorOptions = [] }: C
 function HeaderRow({
     command,
     onSelect,
+    terrainDefinitions,
 }: {
     command: ReservationCommand;
     onSelect: (axis: 'x' | 'y', next: number) => void;
+    terrainDefinitions?: readonly TerrainDefinition[];
 }) {
     if (!command.coordinate) return <div className="text-left text-xs font-medium sm:text-sm">{command.name}</div>;
     return (
@@ -159,7 +172,7 @@ function HeaderRow({
             <span className="inline-flex items-center">
                 <CoordSelect axis="y" value={command.coordinate.y} onSelect={onSelect} />)
             </span>
-            <TerrainIcon coordinate={command.coordinate} size={20} />
+            <TerrainIcon coordinate={command.coordinate} terrainDefinitions={terrainDefinitions} size={20} />
             <span>{command.name}</span>
         </div>
     );

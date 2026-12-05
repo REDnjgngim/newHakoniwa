@@ -44,6 +44,8 @@ describe('useBottomSheet 基本動作', () => {
 
     it('Pointer move で高さがクランプされる（MAX）', () => {
         const { result } = renderHook(() => useBottomSheet());
+        const sheetEl = document.createElement('div');
+        result.current.sheetRef.current = sheetEl;
         const el = document.createElement('div');
         const event = new PointerEvent('pointerdown', {
             bubbles: true,
@@ -56,8 +58,66 @@ describe('useBottomSheet 基本動作', () => {
         // 上方向に大きくドラッグ
         const move = new PointerEvent('pointermove', { bubbles: true, clientY: 0, pointerId: 1 });
         act(() => window.dispatchEvent(move));
+        // ドラッグ中は React state が更新されない
+        expect(result.current.sheetHeightVh).toBe(50);
+
+        const up = new PointerEvent('pointerup', { bubbles: true, clientY: 0, pointerId: 1 });
+        act(() => window.dispatchEvent(up));
         expect(result.current.sheetHeightVh).toBeLessThanOrEqual(96);
         expect(result.current.sheetHeightVh).toBeGreaterThanOrEqual(2.5);
+    });
+
+    it('ドラッグ中は React state を更新せず rAF 経由で --sheet-height CSS 変数を更新する', () => {
+        const rafCallbacks: FrameRequestCallback[] = [];
+        const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            rafCallbacks.push(cb);
+            return rafCallbacks.length;
+        });
+
+        try {
+            const { result } = renderHook(() => useBottomSheet());
+            const sheetEl = document.createElement('div');
+            result.current.sheetRef.current = sheetEl;
+
+            const el = document.createElement('div');
+            const event = new PointerEvent('pointerdown', {
+                bubbles: true,
+                clientY: 100,
+                pointerId: 1,
+            }) as unknown as Parameters<typeof result.current.handleDragHandlePointerDown>[0];
+            Object.defineProperty(event, 'target', { value: el });
+            Object.defineProperty(event, 'currentTarget', { value: el });
+
+            act(() => result.current.handleDragHandlePointerDown(event));
+
+            // 50vh -> 30vh (clientY: 100 + 200 = 300)
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 300, pointerId: 1 }))
+            );
+            // 連続 move でも rAF は 1 回だけ予約される
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 250, pointerId: 1 }))
+            );
+            expect(rafSpy).toHaveBeenCalledTimes(1);
+            // React state は確定前なので 50 のまま
+            expect(result.current.sheetHeightVh).toBe(50);
+
+            // rAF コールバック実行で CSS 変数に最新値 (35dvh) が反映される
+            act(() => {
+                rafCallbacks[0]?.(16);
+            });
+            expect(sheetEl.style.getPropertyValue('--sheet-height')).toBe('35dvh');
+            expect(result.current.sheetHeightVh).toBe(50);
+
+            // pointerup で React state が確定する
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 250, pointerId: 1 }))
+            );
+            expect(result.current.sheetHeightVh).toBe(35);
+            expect(sheetEl.style.getPropertyValue('--sheet-height')).toBe('35dvh');
+        } finally {
+            rafSpy.mockRestore();
+        }
     });
 
     it('キャンセルで復帰（pointer cancel）', () => {
@@ -95,8 +155,8 @@ describe('useBottomSheet 基本動作', () => {
             const move = new PointerEvent('pointermove', { bubbles: true, clientY: 540, pointerId: 1 });
             act(() => window.dispatchEvent(move));
 
-            expect(result.current.sheetHeightVh).toBe(6);
-            expect(result.current.isSheetHidden).toBe(true);
+            // ドラッグ中は state を再レンダリングしない
+            expect(result.current.sheetHeightVh).toBe(50);
 
             // 指を離して吸着（finishSheetDrag）
             const up = new PointerEvent('pointerup', { bubbles: true, clientY: 540, pointerId: 1 });
@@ -124,9 +184,6 @@ describe('useBottomSheet 基本動作', () => {
             const move = new PointerEvent('pointermove', { bubbles: true, clientY: 300, pointerId: 1 });
             act(() => window.dispatchEvent(move));
 
-            expect(result.current.sheetHeightVh).toBe(30);
-            expect(result.current.isSheetHidden).toBe(false);
-
             const up = new PointerEvent('pointerup', { bubbles: true, clientY: 300, pointerId: 1 });
             act(() => window.dispatchEvent(up));
 
@@ -138,25 +195,42 @@ describe('useBottomSheet 基本動作', () => {
         it('非表示判定の境界値（8vh以下でtrue、8vh超でfalse）', () => {
             const { result } = renderHook(() => useBottomSheet());
             const el = document.createElement('div');
-            const event = new PointerEvent('pointerdown', {
+            const startEvent = new PointerEvent('pointerdown', {
                 bubbles: true,
                 clientY: 100,
                 pointerId: 1,
             }) as unknown as Parameters<typeof result.current.handleDragHandlePointerDown>[0];
-            Object.defineProperty(event, 'target', { value: el });
-            Object.defineProperty(event, 'currentTarget', { value: el });
+            Object.defineProperty(startEvent, 'target', { value: el });
+            Object.defineProperty(startEvent, 'currentTarget', { value: el });
 
-            act(() => result.current.handleDragHandlePointerDown(event));
+            act(() => result.current.handleDragHandlePointerDown(startEvent));
 
-            // 8vh になるように移動 (50vh - 42vh = 8vh -> clientY: 100 + 420 = 520)
-            const moveAt8 = new PointerEvent('pointermove', { bubbles: true, clientY: 520, pointerId: 1 });
-            act(() => window.dispatchEvent(moveAt8));
-            expect(result.current.sheetHeightVh).toBe(8);
+            // 8vh になるように移動して確定 (50vh - 42vh = 8vh -> clientY: 100 + 420 = 520)
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 520, pointerId: 1 }))
+            );
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 520, pointerId: 1 }))
+            );
+            expect(result.current.sheetHeightVh).toBe(2.5);
             expect(result.current.isSheetHidden).toBe(true);
 
-            // 8.1vh になるように移動 (50vh - 41.9vh = 8.1vh -> clientY: 100 + 419 = 519)
-            const moveAbove8 = new PointerEvent('pointermove', { bubbles: true, clientY: 519, pointerId: 1 });
-            act(() => window.dispatchEvent(moveAbove8));
+            // 再度ドラッグして 8.1vh に移動して確定 (2.5vh + 5.6vh = 8.1vh -> clientY: 100 - 56 = 44)
+            const nextEvent = new PointerEvent('pointerdown', {
+                bubbles: true,
+                clientY: 100,
+                pointerId: 2,
+            }) as unknown as Parameters<typeof result.current.handleDragHandlePointerDown>[0];
+            Object.defineProperty(nextEvent, 'target', { value: el });
+            Object.defineProperty(nextEvent, 'currentTarget', { value: el });
+            act(() => result.current.handleDragHandlePointerDown(nextEvent));
+
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 44, pointerId: 2 }))
+            );
+            act(() =>
+                window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 44, pointerId: 2 }))
+            );
             expect(result.current.sheetHeightVh).toBeCloseTo(8.1);
             expect(result.current.isSheetHidden).toBe(false);
         });

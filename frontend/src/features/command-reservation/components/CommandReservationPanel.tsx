@@ -1,7 +1,12 @@
 import { useState, useCallback } from 'react';
 import { ApiError } from '@/shared/api-client';
 import type { ReservationCommand, TabType } from '../types';
-import { useGameSessionState, useGameSessionActions } from '../../game-session';
+import {
+    useGameSessionCommands,
+    useGameSessionDispatch,
+    useGameSessionHistoryStatus,
+    useGameSessionMasters,
+} from '../../game-session';
 import { BottomSheetContainer } from './BottomSheetContainer';
 import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
@@ -13,9 +18,10 @@ export type CommandReservationPanelProps = {
 };
 
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
-    const { commands, sectorTerrain, sectorOptions } = useGameSessionState();
-    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, saveCommands } =
-        useGameSessionActions();
+    const commands = useGameSessionCommands();
+    const { sectorTerrain, sectorOptions, commandDefinitions, terrainDefinitions } = useGameSessionMasters();
+    const { canUndo, canRedo } = useGameSessionHistoryStatus();
+    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, saveCommands } = useGameSessionDispatch();
     // タブ選択状態（デフォルト「予約」）
     const [activeTab, setActiveTab] = useState<TabType>('reservation');
 
@@ -102,6 +108,8 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                     <CommandList
                         commands={commands}
                         terrain={sectorTerrain}
+                        commandDefinitions={commandDefinitions}
+                        terrainDefinitions={terrainDefinitions}
                         expandedIds={expandedIds}
                         focusedId={focusedId}
                         onToggleExpand={handleToggleExpand}
