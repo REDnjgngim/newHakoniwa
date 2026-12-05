@@ -48,6 +48,7 @@ export function useCommandListAnimation({
     const prevSnapshotsRef = useRef<Map<string, ExitingCommandItem>>(new Map());
     const flipAnimationsRef = useRef<Map<string, Animation>>(new Map());
     const prevCommandIdsRef = useRef<Set<string>>(new Set());
+    const prevLayoutCommandsRef = useRef<ReservationCommand[] | null>(null);
     const isInitializedRef = useRef<boolean>(false);
     const prevIsReorderActiveRef = useRef<boolean>(false);
 
@@ -157,8 +158,23 @@ export function useCommandListAnimation({
 
     // 位置変化の FLIP アニメーションと直前座標スナップショット更新
     useLayoutEffect(() => {
-        const skipFlip = isReorderActive || prevIsReorderActiveRef.current;
-        prevIsReorderActiveRef.current = isReorderActive;
+        const commandsChanged = prevLayoutCommandsRef.current !== commands;
+        prevLayoutCommandsRef.current = commands;
+
+        // ドラッグ開始・ドラッグ中は並び順が未確定のため、全行レイアウト計測を完全にスキップする
+        if (isReorderActive) {
+            prevIsReorderActiveRef.current = true;
+            return;
+        }
+
+        // キャンセルや同位置ドロップで commands が変わっていない場合も再計測をスキップする
+        if (!commandsChanged && prevIsReorderActiveRef.current) {
+            prevIsReorderActiveRef.current = false;
+            return;
+        }
+
+        const skipFlip = prevIsReorderActiveRef.current;
+        prevIsReorderActiveRef.current = false;
 
         // 1a. 既存アニメーション中の要素から現在の translateY をまとめて読み取る（読取バッチ）
         const currentTranslateYMap = new Map<string, number>();
