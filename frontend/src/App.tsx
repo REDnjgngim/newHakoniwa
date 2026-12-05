@@ -1,15 +1,35 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { HeaderStatusBar } from './features/sector-status';
-import { HexMapPreview } from './features/map';
+import { HexMapPreview, type HexMapPreviewProps, type OnSelectTile } from './features/map';
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
-import { useGameSessionActions, useGameSessionState } from './features/game-session';
+import { useGameSessionDispatch, useGameSessionMasters, useSelectedCoordinate } from './features/game-session';
 import { createTerrainResolver } from './realms/classic';
 
+type ConnectedHexMapPreviewProps = Pick<HexMapPreviewProps, 'sector' | 'resolveTerrain' | 'sectorName'>;
+
+function ConnectedHexMapPreview({ sector, resolveTerrain, sectorName }: ConnectedHexMapPreviewProps) {
+    const selectedCoordinate = useSelectedCoordinate();
+    const { selectTile } = useGameSessionDispatch();
+    const handleSelect = useCallback<OnSelectTile>(
+        (selection) => selectTile(selection ? selection.coord : null),
+        [selectTile]
+    );
+
+    return (
+        <HexMapPreview
+            sector={sector}
+            selectedCoord={selectedCoordinate}
+            resolveTerrain={resolveTerrain}
+            onSelect={handleSelect}
+            sectorName={sectorName}
+        />
+    );
+}
+
 export function App() {
-    const { sectorTerrain, sectorStatus, periodState, selectedCoordinate, terrainDefinitions } = useGameSessionState();
-    const { selectTile } = useGameSessionActions();
+    const { sectorTerrain, sectorStatus, periodState, terrainDefinitions } = useGameSessionMasters();
     const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
@@ -29,11 +49,9 @@ export function App() {
                                 <HeaderStatusBar status={sectorStatus} periodState={periodState} />
                             </div>
                         </div>
-                        <HexMapPreview
+                        <ConnectedHexMapPreview
                             sector={sectorTerrain}
-                            selectedCoord={selectedCoordinate}
                             resolveTerrain={resolveTerrain}
-                            onSelect={(selection) => selectTile(selection ? selection.coord : null)}
                             sectorName={sectorStatus.name}
                         />
                         <CommandInputPopupContainer resolveTerrain={resolveTerrain} />

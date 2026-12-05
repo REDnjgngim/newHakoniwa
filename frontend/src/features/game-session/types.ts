@@ -71,6 +71,54 @@ export type GameSessionActions = {
     resetCommands: (newCommands: ReservationCommand[]) => void;
 };
 
+export type GameSessionMasters = {
+    /** 現在のセクター地形データ */
+    sectorTerrain: SectorData;
+    /** セクターステータス */
+    sectorStatus: SectorStatus;
+    /** 開催全体の状態 */
+    periodState: PeriodState;
+    /** 目標セクター選択肢 */
+    sectorOptions: SectorSearchOption[];
+    /** コマンド定義一覧 */
+    commandDefinitions: CommandDefinition[];
+    /** 地形定義一覧 */
+    terrainDefinitions: TerrainDefinition[];
+};
+
+export type GameSessionHistoryStatus = {
+    /** Undo可能か */
+    canUndo: boolean;
+    /** Redo可能か */
+    canRedo: boolean;
+    /** 変更があるか */
+    isDirty: boolean;
+};
+
+export type GameSessionDispatch = {
+    /** マス座標選択アクション */
+    selectTile: (coord: Coordinate | null) => void;
+    /** コマンド追加アクション */
+    addCommand: (command: ReservationCommand) => void;
+    /** コマンド更新アクション */
+    updateCommand: (id: string, partial: Partial<ReservationCommand>) => void;
+    /** コマンド削除アクション */
+    deleteCommand: (id: string) => void;
+    /** コマンド並び替えアクション */
+    reorderCommands: (fromIndex: number, toIndex: number) => void;
+    reorderCommandsById: (fromId: string, toId: string | null) => void;
+    /** 履歴Undo */
+    undo: () => void;
+    /** 履歴Redo */
+    redo: () => void;
+    /** 保存済みマーク */
+    markSaved: (snapshot?: ReservationCommand[]) => void;
+    /** 予約コマンドを保存する */
+    saveCommands: () => Promise<void>;
+    /** コマンドリセット */
+    resetCommands: (newCommands: ReservationCommand[]) => void;
+};
+
 export type GameSessionStateContextValue = GameSessionState;
 export type GameSessionActionsContextValue = GameSessionActions;
 
