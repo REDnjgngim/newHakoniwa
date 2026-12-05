@@ -82,4 +82,17 @@ describe('HeaderStatusBar', () => {
         const box = screen.getByRole('button');
         expect(box.getAttribute('aria-expanded')).toBe('true');
     });
+
+    it('カウントダウン更新時に Date.parse を毎秒再実行しない', () => {
+        const parseSpy = vi.spyOn(Date, 'parse');
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
+        expect(parseSpy).toHaveBeenCalledTimes(1);
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+        expect(parseSpy).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('Turn 5 (0:45:09)')).toBeInTheDocument();
+        parseSpy.mockRestore();
+    });
 });
