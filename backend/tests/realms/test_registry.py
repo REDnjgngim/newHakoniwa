@@ -9,7 +9,7 @@ def test_realms_registry_contains_classic_realm() -> None:
     classic = next((realm for realm in REALMS if realm.realm_id == CLASSIC_REALM_ID), None)
     assert classic is not None
     assert classic.slug == "classic"
-    assert classic.router.prefix == "/api/realms/{realm_id}"
+    assert classic.router.prefix == f"/api/realms/{CLASSIC_REALM_ID}"
 
 
 def test_register_all_realm_models_populates_metadata() -> None:

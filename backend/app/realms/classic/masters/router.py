@@ -13,9 +13,7 @@ router = APIRouter()
     response_model_exclude_none=True,
 )
 def get_classic_masters(
-    realm_id: int,
     db: DbSession,
 ) -> ClassicMastersResponse:
     """クラシック箱庭の地形・レイヤー・コマンドマスタ一覧を返却する。"""
-    _ = realm_id
     return service.get_masters(db)

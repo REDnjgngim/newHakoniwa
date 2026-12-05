@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from app.main import app
+from app.realms.classic.config import CLASSIC_REALM_ID
 from scripts.export_openapi import export_openapi
 
 
@@ -20,12 +21,14 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     assert "name" not in input_props
     assert "commandType" not in input_props
 
-    get_masters = schema["paths"]["/api/realms/{realm_id}/masters"]["get"]
+    get_masters = schema["paths"][f"/api/realms/{CLASSIC_REALM_ID}/masters"]["get"]
     assert get_masters["responses"]["404"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ErrorResponseSchema"
     }
 
-    put_commands = schema["paths"]["/api/realms/{realm_id}/sectors/{sector_id}/commands"]["put"]
+    put_commands = schema["paths"][
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/{{sector_id}}/commands"
+    ]["put"]
     for status_code in ("404", "422"):
         response_schema = put_commands["responses"][status_code]["content"]["application/json"][
             "schema"

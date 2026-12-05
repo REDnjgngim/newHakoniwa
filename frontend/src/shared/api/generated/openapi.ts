@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/realms/{realm_id}/masters": {
+    "/api/realms/8520/masters": {
         parameters: {
             query?: never;
             header?: never;
@@ -15,7 +15,7 @@ export interface paths {
          * Get Classic Masters
          * @description クラシック箱庭の地形・レイヤー・コマンドマスタ一覧を返却する。
          */
-        get: operations["get_classic_masters_api_realms__realm_id__masters_get"];
+        get: operations["get_classic_masters_api_realms_8520_masters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,7 +24,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/realms/{realm_id}/periods/{period_no}": {
+    "/api/realms/8520/periods/{period_no}": {
         parameters: {
             query?: never;
             header?: never;
@@ -35,7 +35,7 @@ export interface paths {
          * Get Period State
          * @description 開催（period）の状態を返却する。
          */
-        get: operations["get_period_state_api_realms__realm_id__periods__period_no__get"];
+        get: operations["get_period_state_api_realms_8520_periods__period_no__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -44,7 +44,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/realms/{realm_id}/sectors/{sector_id}": {
+    "/api/realms/8520/sectors/{sector_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -55,7 +55,7 @@ export interface paths {
          * Get Sector Overview
          * @description セクターのステータスおよび予約コマンド一覧を返却する。
          */
-        get: operations["get_sector_overview_api_realms__realm_id__sectors__sector_id__get"];
+        get: operations["get_sector_overview_api_realms_8520_sectors__sector_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -64,7 +64,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/realms/{realm_id}/sectors/{sector_id}/map": {
+    "/api/realms/8520/sectors/{sector_id}/map": {
         parameters: {
             query?: never;
             header?: never;
@@ -75,7 +75,7 @@ export interface paths {
          * Get Sector Map
          * @description セクターのマップ本体を返却する。
          */
-        get: operations["get_sector_map_api_realms__realm_id__sectors__sector_id__map_get"];
+        get: operations["get_sector_map_api_realms_8520_sectors__sector_id__map_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -84,7 +84,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/realms/{realm_id}/sectors/{sector_id}/commands": {
+    "/api/realms/8520/sectors/{sector_id}/commands": {
         parameters: {
             query?: never;
             header?: never;
@@ -96,7 +96,7 @@ export interface paths {
          * Save Sector Commands
          * @description セクターの予約コマンドを一括保存する。
          */
-        put: operations["save_sector_commands_api_realms__realm_id__sectors__sector_id__commands_put"];
+        put: operations["save_sector_commands_api_realms_8520_sectors__sector_id__commands_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -387,13 +387,11 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_classic_masters_api_realms__realm_id__masters_get: {
+    get_classic_masters_api_realms_8520_masters_get: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                realm_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -427,12 +425,11 @@ export interface operations {
             };
         };
     };
-    get_period_state_api_realms__realm_id__periods__period_no__get: {
+    get_period_state_api_realms_8520_periods__period_no__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                realm_id: number;
                 period_no: number;
             };
             cookie?: never;
@@ -468,12 +465,11 @@ export interface operations {
             };
         };
     };
-    get_sector_overview_api_realms__realm_id__sectors__sector_id__get: {
+    get_sector_overview_api_realms_8520_sectors__sector_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                realm_id: number;
                 sector_id: number;
             };
             cookie?: never;
@@ -509,12 +505,11 @@ export interface operations {
             };
         };
     };
-    get_sector_map_api_realms__realm_id__sectors__sector_id__map_get: {
+    get_sector_map_api_realms_8520_sectors__sector_id__map_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                realm_id: number;
                 sector_id: number;
             };
             cookie?: never;
@@ -550,12 +545,11 @@ export interface operations {
             };
         };
     };
-    save_sector_commands_api_realms__realm_id__sectors__sector_id__commands_put: {
+    save_sector_commands_api_realms_8520_sectors__sector_id__commands_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                realm_id: number;
                 sector_id: number;
             };
             cookie?: never;

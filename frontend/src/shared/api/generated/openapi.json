@@ -5,25 +5,14 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/api/realms/{realm_id}/masters": {
+    "/api/realms/8520/masters": {
       "get": {
         "tags": [
           "classic"
         ],
         "summary": "Get Classic Masters",
         "description": "クラシック箱庭の地形・レイヤー・コマンドマスタ一覧を返却する。",
-        "operationId": "get_classic_masters_api_realms__realm_id__masters_get",
-        "parameters": [
-          {
-            "name": "realm_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Realm Id"
-            }
-          }
-        ],
+        "operationId": "get_classic_masters_api_realms_8520_masters_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -58,24 +47,15 @@
         }
       }
     },
-    "/api/realms/{realm_id}/periods/{period_no}": {
+    "/api/realms/8520/periods/{period_no}": {
       "get": {
         "tags": [
           "classic"
         ],
         "summary": "Get Period State",
         "description": "開催（period）の状態を返却する。",
-        "operationId": "get_period_state_api_realms__realm_id__periods__period_no__get",
+        "operationId": "get_period_state_api_realms_8520_periods__period_no__get",
         "parameters": [
-          {
-            "name": "realm_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Realm Id"
-            }
-          },
           {
             "name": "period_no",
             "in": "path",
@@ -120,24 +100,15 @@
         }
       }
     },
-    "/api/realms/{realm_id}/sectors/{sector_id}": {
+    "/api/realms/8520/sectors/{sector_id}": {
       "get": {
         "tags": [
           "classic"
         ],
         "summary": "Get Sector Overview",
         "description": "セクターのステータスおよび予約コマンド一覧を返却する。",
-        "operationId": "get_sector_overview_api_realms__realm_id__sectors__sector_id__get",
+        "operationId": "get_sector_overview_api_realms_8520_sectors__sector_id__get",
         "parameters": [
-          {
-            "name": "realm_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Realm Id"
-            }
-          },
           {
             "name": "sector_id",
             "in": "path",
@@ -182,24 +153,15 @@
         }
       }
     },
-    "/api/realms/{realm_id}/sectors/{sector_id}/map": {
+    "/api/realms/8520/sectors/{sector_id}/map": {
       "get": {
         "tags": [
           "classic"
         ],
         "summary": "Get Sector Map",
         "description": "セクターのマップ本体を返却する。",
-        "operationId": "get_sector_map_api_realms__realm_id__sectors__sector_id__map_get",
+        "operationId": "get_sector_map_api_realms_8520_sectors__sector_id__map_get",
         "parameters": [
-          {
-            "name": "realm_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Realm Id"
-            }
-          },
           {
             "name": "sector_id",
             "in": "path",
@@ -244,24 +206,15 @@
         }
       }
     },
-    "/api/realms/{realm_id}/sectors/{sector_id}/commands": {
+    "/api/realms/8520/sectors/{sector_id}/commands": {
       "put": {
         "tags": [
           "classic"
         ],
         "summary": "Save Sector Commands",
         "description": "セクターの予約コマンドを一括保存する。",
-        "operationId": "save_sector_commands_api_realms__realm_id__sectors__sector_id__commands_put",
+        "operationId": "save_sector_commands_api_realms_8520_sectors__sector_id__commands_put",
         "parameters": [
-          {
-            "name": "realm_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Realm Id"
-            }
-          },
           {
             "name": "sector_id",
             "in": "path",
