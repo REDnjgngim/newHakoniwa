@@ -1,4 +1,4 @@
-import { getCommandDefinition, getCommandDefinitionByName, COMMAND_REGISTRY } from './command-registry';
+import { getCommandDefinition, COMMAND_REGISTRY } from './command-registry';
 
 describe('command-registry', () => {
     it('存在する code で定義を返す', () => {
@@ -6,12 +6,6 @@ describe('command-registry', () => {
     });
     it('未登録 code で undefined', () => {
         expect(getCommandDefinition('NOPE')).toBeUndefined();
-    });
-    it('存在する name で定義を返す', () => {
-        expect(getCommandDefinitionByName('通常ミサイル')?.commandCode).toBe('MISSILE_NORMAL');
-    });
-    it('未登録 name で undefined', () => {
-        expect(getCommandDefinitionByName('存在しない')).toBeUndefined();
     });
     it('commandCode が一意', () => {
         const codes = COMMAND_REGISTRY.map((d) => d.commandCode);
@@ -50,5 +44,14 @@ describe('command-registry', () => {
             expect(typeof def.estimatedTurn).toBe('number');
             expect(typeof def.estimatedFundsDelta).toBe('number');
         }
+    });
+    it('MISSILE_NORMAL の targetSector ラベルが「目標の世界」', () => {
+        const missile = getCommandDefinition('MISSILE_NORMAL');
+        const targetSchema = missile?.parameterSchemas.find((s) => s.key === 'targetSector');
+        expect(targetSchema).toMatchObject({
+            kind: 'sector-select',
+            label: '目標の世界',
+            labelSuffix: '目標の世界',
+        });
     });
 });

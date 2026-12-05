@@ -1,11 +1,11 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import type {
-    SectorTerrainData,
+    Coordinate,
+    SectorData,
     TerrainCell,
     TerrainDisplay,
     TerrainResolver,
     TerrainType,
-    TileCoord,
 } from '@/shared/terrain-types';
 import type { Presence } from '@/shared/presence-types';
 
@@ -69,7 +69,7 @@ export type TerrainCache = {
 };
 
 export type BuildTerrainCacheParams = {
-    sector: SectorTerrainData;
+    sector: SectorData;
     settings: ResolvedMapSettings;
     images: ReadonlyMap<string, HTMLImageElement>;
 };
@@ -136,7 +136,7 @@ export type LabelRange = {
 
 // 選択確定の通知内容（座標とセル情報の両方を渡す）
 export type MapSelection = {
-    coord: TileCoord;
+    coord: Coordinate;
     cell: TerrainCell;
 };
 
@@ -147,15 +147,15 @@ export type TerrainImageMap = Partial<Record<TerrainType, string>>;
 
 // エントリコンポーネントのprops（外部から差し替え可能な入力）
 export type HexMapPreviewProps = {
-    sector: SectorTerrainData;
+    sector: SectorData;
     /** 選択中のマス（制御コンポーネント。未選択は null） */
-    selectedCoord: TileCoord | null;
+    selectedCoord: Coordinate | null;
     /** 地形の表示名・画像の解決方法（ルールから注入する） */
     resolveTerrain?: TerrainResolver;
     settings?: MapSettingsInput;
     terrainImages?: TerrainImageMap;
     onSelect?: OnSelectTile;
-    islandName?: string;
+    sectorName?: string;
 };
 
 // ============================================================================
@@ -187,13 +187,13 @@ export type ResolvedMapSettings = {
 // ============================================================================
 
 // ホバー対象のセル座標（マス座標の別名）
-export type HoverCell = TileCoord;
+export type HoverCell = Coordinate;
 
 // ホバー/タップ1回で表示される地形情報バブルのProps
 export type TerrainBubbleProps = {
-    coord: TileCoord;
+    coord: Coordinate;
     terrain: TerrainDisplay;
-    islandName?: string;
+    sectorName?: string;
     /** バブルアンカー位置（マスの中心スクリーン座標）。バブルはここから上方向へオフセットして表示する */
     anchorPosition: PopupPosition;
     visible: boolean;
@@ -265,7 +265,7 @@ export type AnimationLoopController = {
     isRunning: () => boolean;
 };
 export type UseTerrainBubbleParams = {
-    terrain_grid: SectorTerrainData['terrain_grid'];
+    terrainGrid: SectorData['terrainGrid'];
     viewRef: RefObject<ViewState>;
     baseTileSize: number;
     fadeOutDelayMs?: number;

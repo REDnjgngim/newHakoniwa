@@ -1,21 +1,24 @@
-import { getClassicTerrain } from '@/rules/classic';
+import { getClassicTerrain } from '@/realms/classic';
 import { TERRAIN_IMAGE_MAP } from '@/shared/terrain-images';
 import { getTerrainTypeAt } from '@/shared/terrain-lookup';
-import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
+import type { Coordinate, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 
 export type TerrainIconProps = {
     coordinate?: Coordinate;
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
+    terrainDefinitions?: readonly TerrainDefinition[];
     size?: number;
 };
 
 /** コマンド座標の地形をマップと同じ画像で表示する */
-export function TerrainIcon({ coordinate, terrain, size = 20 }: TerrainIconProps) {
+export function TerrainIcon({ coordinate, terrain, terrainDefinitions, size = 20 }: TerrainIconProps) {
     if (!coordinate || !terrain) return null;
     const terrainType = getTerrainTypeAt(terrain, coordinate);
     if (!terrainType) return null;
 
-    const terrainDef = getClassicTerrain(terrainType);
+    const terrainDef = terrainDefinitions
+        ? terrainDefinitions.find((t) => t.type === terrainType)
+        : getClassicTerrain(terrainType);
     const src = terrainDef?.image ?? TERRAIN_IMAGE_MAP[terrainType];
     const label = terrainDef?.name ?? terrainType;
 

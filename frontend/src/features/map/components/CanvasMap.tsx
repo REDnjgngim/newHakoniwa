@@ -1,5 +1,5 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
-import { resolveTerrainDisplay, type SectorTerrainData, type TerrainResolver, type TileCoord } from '@/shared';
+import { resolveTerrainDisplay, type Coordinate, type SectorData, type TerrainResolver } from '@/shared';
 import {
     clampPanOffset,
     pixelToTile,
@@ -15,6 +15,7 @@ import {
 import type { HoverState, MapSelection, OnSelectTile, ResolvedMapSettings, ViewState } from '..';
 import { TerrainBubble } from './TerrainBubble';
 import { useTerrainBubble } from '../hooks/use-terrain-bubble';
+import { useThrottledRender } from '../hooks/use-throttled-render';
 
 // ============================================================================
 // マップ本体（地形レイヤーとオーバーレイレイヤーの2枚のcanvas）。
@@ -22,15 +23,15 @@ import { useTerrainBubble } from '../hooks/use-terrain-bubble';
 // ============================================================================
 
 export type CanvasMapProps = {
-    sector: SectorTerrainData;
-    selectedCoord: TileCoord | null;
+    sector: SectorData;
+    selectedCoord: Coordinate | null;
     resolveTerrain?: TerrainResolver;
     settings: ResolvedMapSettings;
     onSelect?: OnSelectTile;
-    islandName?: string;
+    sectorName?: string;
 };
 
-export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onSelect, islandName }: CanvasMapProps) {
+export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onSelect, sectorName }: CanvasMapProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -40,13 +41,13 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     const hoverFadeStartRef = useRef<number>(0); // ホバー位置が変わった時刻(ms)。ここからフェードアウトを始める
     const cursorAnimStartRef = useRef<number>(0); // カーソルアニメーション開始時刻(ms)。パルスの位相計算に使う
 
-    const { map_width, map_height, terrain_grid } = sector;
+    const { mapWidth, mapHeight, terrainGrid } = sector;
     const { theme, tileSize: baseTileSize, initialScale, panLimitMode } = settings.view;
 
     const viewRef = useRef<ViewState>({ offsetX: 0, offsetY: 0, scale: initialScale });
 
     const { bubble, onCellHovered, onViewChange } = useTerrainBubble({
-        terrain_grid,
+        terrainGrid,
         viewRef,
         baseTileSize,
     });
@@ -61,15 +62,15 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     );
     const initView = useCallback(
         (canvasW: number, canvasH: number) => {
-            const centerMapX = (map_width / 2) * baseTileSize + baseTileSize * 0.5;
-            const centerMapY = (map_height / 2) * baseTileSize + baseTileSize * 0.5;
+            const centerMapX = (mapWidth / 2) * baseTileSize + baseTileSize * 0.5;
+            const centerMapY = (mapHeight / 2) * baseTileSize + baseTileSize * 0.5;
             viewRef.current = {
                 offsetX: centerMapX * initialScale - canvasW / 2,
                 offsetY: centerMapY * initialScale - canvasH / 2,
                 scale: initialScale,
             };
         },
-        [map_width, map_height, baseTileSize, initialScale]
+        [mapWidth, mapHeight, baseTileSize, initialScale]
     );
 
     const { renderOverlay, renderAll } = useMapRenderer({
@@ -87,18 +88,22 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
 
     const { cursorLoop, handleHoverChange } = useMapAnimations({
         selectedTileRef,
+        cursorAnimStartRef,
+        cursorConfig: settings.cornerCursor,
         hoverFadeStartRef,
         hoverStateRef,
         fadeDurationMs: settings.hoverGrid.fadeDurationMs,
         renderOverlay,
     });
 
+    const { scheduleRender, flushRender } = useThrottledRender(renderAll);
+
     const { handleTileConfirm, clearSelection } = useTileSelection({
         selectedCoord,
         selectedTileRef,
         cursorAnimStartRef,
         cursorLoop,
-        terrain_grid,
+        terrainGrid,
         onSelect: handleSelectTile,
         renderOverlay,
     });
@@ -106,8 +111,8 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     // ポインター位置→マス座標の変換（viewはref経由で常に最新の表示状態を参照する）
     const resolveHoverCell = useCallback(
         (localX: number, localY: number) =>
-            pixelToTile(localX, localY, viewRef.current, map_width, map_height, baseTileSize),
-        [map_width, map_height, baseTileSize]
+            pixelToTile(localX, localY, viewRef.current, mapWidth, mapHeight, baseTileSize),
+        [mapWidth, mapHeight, baseTileSize]
     );
 
     // ホバー追跡（ポインター操作の共通基盤）。位置が変わったときだけ通知され、ラインの再表示とフェードを開始する
@@ -136,15 +141,15 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
                     viewRef.current,
                     size.width,
                     size.height,
-                    map_width,
-                    map_height,
+                    mapWidth,
+                    mapHeight,
                     baseTileSize
                 );
             }
 
-            renderAll();
+            flushRender();
         },
-        [initView, renderAll, panLimitMode, map_width, map_height, baseTileSize]
+        [initView, flushRender, panLimitMode, mapWidth, mapHeight, baseTileSize]
     );
 
     // InspectorFrame が full-screen を担うため、container 側の上限は実質撤廃する
@@ -155,9 +160,9 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     );
 
     const handleViewChange = useCallback(() => {
-        renderAll();
+        scheduleRender();
         onViewChange();
-    }, [renderAll, onViewChange]);
+    }, [scheduleRender, onViewChange]);
 
     const { handlePointerDown, handlePointerMove, handlePointerUp, isDraggingRef } = usePointerPanZoom(
         containerRef,
@@ -167,8 +172,8 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
             dragThresholdPx: settings.view.dragThresholdPx,
             minScale: settings.view.minScale,
             maxScale: settings.view.maxScale,
-            mapWidth: map_width,
-            mapHeight: map_height,
+            mapWidth: mapWidth,
+            mapHeight: mapHeight,
             tileSize: baseTileSize,
             panLimitMode,
             canvasSize: sizeRef,
@@ -179,8 +184,8 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
         wheelZoomFactor: settings.view.wheelZoomFactor,
         minScale: settings.view.minScale,
         maxScale: settings.view.maxScale,
-        mapWidth: map_width,
-        mapHeight: map_height,
+        mapWidth: mapWidth,
+        mapHeight: mapHeight,
         tileSize: baseTileSize,
         panLimitMode,
         canvasSize: sizeRef,
@@ -232,7 +237,7 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
                     <TerrainBubble
                         coord={bubble.item.selection.coord}
                         terrain={resolveTerrainDisplay(bubble.item.selection.cell.type, resolveTerrain)}
-                        islandName={islandName}
+                        sectorName={sectorName}
                         anchorPosition={bubble.item.anchor}
                         visible={bubble.visible}
                     />

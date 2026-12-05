@@ -6,15 +6,16 @@ export type BottomSheetContainerProps = {
 };
 
 export function BottomSheetContainer({ children }: BottomSheetContainerProps) {
-    const { sheetHeightVh, isSheetHidden, handleDragHandlePointerDown, isDraggingSheet, sheetCssVars } =
+    const { sheetRef, sheetHeightVh, isSheetHidden, handleDragHandlePointerDown, isDraggingSheet, sheetCssVars } =
         useBottomSheet();
 
     return (
         <div
+            ref={sheetRef}
             data-testid="bottom-sheet-container"
             data-sheet-height-vh={Math.round(sheetHeightVh)}
             /* スマホ表示 (<768px): 画面下部固定のボトムシート / PC表示 (>=768px): 画面右側に幅固定の並列サイドパネル */
-            className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-xl border border-sky-300/25 bg-[#0a3d4d]/95 shadow-[0_0_24px_rgba(56,189,248,0.18),inset_0_1px_0_rgba(186,230,253,0.15)] backdrop-blur-md md:static md:h-full md:max-h-full md:min-h-0 md:w-100 md:shrink-0 md:self-stretch md:rounded-xl md:border md:border-sky-300/30 md:shadow-[0_0_40px_rgba(56,189,248,0.25),inset_0_0_60px_rgba(8,145,178,0.15)]`}
+            className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-xl border border-sky-300/25 bg-[#0a3d4d]/90 shadow-[0_0_24px_rgba(56,189,248,0.18),inset_0_1px_0_rgba(186,230,253,0.15)] md:relative md:inset-auto md:h-full md:max-h-full md:min-h-0 md:w-100 md:shrink-0 md:self-stretch md:rounded-xl md:border md:border-sky-300/30 md:shadow-[0_0_40px_rgba(56,189,248,0.25),inset_0_0_60px_rgba(8,145,178,0.15)]`}
             style={sheetCssVars}
         >
             {/* モバイル用ドラッグハンドルバー（PCでは非表示） */}

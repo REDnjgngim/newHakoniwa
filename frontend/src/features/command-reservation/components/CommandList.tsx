@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useCallback, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
-import type { SectorTerrainData } from '@/shared/terrain-types';
-import type { IslandSearchOption } from './IslandSearchSelect';
+import type { CommandDefinition } from '../command-definition-types';
+import type { SectorData, TerrainDefinition } from '@/shared/terrain-types';
+import type { SectorSearchOption } from './SectorSearchSelect';
 import { CommandListItem } from './CommandListItem';
 import { CommandDetailEditor } from './CommandDetailEditor';
 import { mapReorderIndicesToIds } from '../command-list-reorder';
@@ -10,10 +11,12 @@ import { useCommandListAnimation } from '../hooks/use-command-list-animation';
 
 export type CommandListProps = {
     commands: ReservationCommand[];
-    terrain?: SectorTerrainData;
+    terrain?: SectorData;
+    commandDefinitions?: readonly CommandDefinition[];
+    terrainDefinitions?: readonly TerrainDefinition[];
     expandedIds: Set<string>;
     focusedId: string | null;
-    islandOptions?: IslandSearchOption[];
+    sectorOptions?: SectorSearchOption[];
     renderDetail?: (command: ReservationCommand) => ReactNode;
     onToggleExpand: (id: string) => void;
     onSelectCommand: (command: ReservationCommand | null) => void;
@@ -22,13 +25,31 @@ export type CommandListProps = {
     onReorderCommands: (fromId: string, toId: string | null) => void;
 };
 
+type RowDragVisualState = 'idle' | 'dragging-self' | 'settling-self' | 'dragging-other' | 'settling-other';
+
+const ROW_DRAG_CLASS_MAP: Record<RowDragVisualState, string> = {
+    idle: 'relative touch-pan-y z-10',
+    'dragging-self': 'relative touch-pan-y z-20 opacity-90 shadow-xl transition-none',
+    'settling-self': 'relative touch-pan-y z-20 opacity-95',
+    'dragging-other': 'pointer-events-none relative touch-pan-y z-10 transition-transform duration-150 ease-out',
+    'settling-other': 'relative touch-pan-y z-10 transition-transform duration-150 ease-out',
+};
+
 type CommandListRowItemProps = {
     command: ReservationCommand;
-    terrain?: SectorTerrainData;
+    index: number;
+    rowDragState: RowDragVisualState;
+    terrain?: SectorData;
+    commandDefinitions?: readonly CommandDefinition[];
+    terrainDefinitions?: readonly TerrainDefinition[];
     displayOrder: number;
     isExpanded: boolean;
     isFocused: boolean;
-    islandOptions?: IslandSearchOption[];
+    sectorOptions?: SectorSearchOption[];
+    setRowRef: (id: string, el: HTMLDivElement | null) => void;
+    setItemRef: (id: string, el: HTMLDivElement | null) => void;
+    registerRow: (index: number, el: HTMLElement | null) => void;
+    onRowPointerDown: (event: ReactPointerEvent<HTMLElement>, index: number) => void;
     onToggleExpand: (id: string) => void;
     onSelectCommand: (command: ReservationCommand) => void;
     onUpdateCommand: (id: string, partial: Partial<ReservationCommand>) => void;
@@ -37,16 +58,46 @@ type CommandListRowItemProps = {
 
 const CommandListRowItem = memo(function CommandListRowItem({
     command,
+    index,
+    rowDragState,
     terrain,
+    commandDefinitions,
+    terrainDefinitions,
     displayOrder,
     isExpanded,
     isFocused,
-    islandOptions,
+    sectorOptions,
+    setRowRef,
+    setItemRef,
+    registerRow,
+    onRowPointerDown,
     onToggleExpand,
     onSelectCommand,
     onUpdateCommand,
     onDeleteCommand,
 }: CommandListRowItemProps) {
+    const handleRowRef = useCallback(
+        (el: HTMLDivElement | null) => {
+            setRowRef(command.id, el);
+            registerRow(index, el);
+        },
+        [command.id, index, registerRow, setRowRef]
+    );
+
+    const handleItemRef = useCallback(
+        (el: HTMLDivElement | null) => {
+            setItemRef(command.id, el);
+        },
+        [command.id, setItemRef]
+    );
+
+    const handlePointerDown = useCallback(
+        (event: ReactPointerEvent<HTMLDivElement>) => {
+            onRowPointerDown(event, index);
+        },
+        [index, onRowPointerDown]
+    );
+
     const handleToggleExpand = useCallback(() => {
         onToggleExpand(command.id);
     }, [command.id, onToggleExpand]);
@@ -64,33 +115,47 @@ const CommandListRowItem = memo(function CommandListRowItem({
             <CommandDetailEditor
                 command={cmd}
                 onUpdate={(updated) => onUpdateCommand(cmd.id, updated)}
-                islandOptions={islandOptions}
+                sectorOptions={sectorOptions}
+                commandDefinitions={commandDefinitions}
+                terrainDefinitions={terrainDefinitions}
             />
         ),
-        [islandOptions, onUpdateCommand]
+        [sectorOptions, onUpdateCommand, commandDefinitions, terrainDefinitions]
     );
 
     return (
-        <CommandListItem
-            command={command}
-            terrain={terrain}
-            displayOrder={displayOrder}
-            isExpanded={isExpanded}
-            isFocused={isFocused}
-            renderDetail={renderDetail}
-            onToggleExpand={handleToggleExpand}
-            onSelect={handleSelect}
-            onDelete={handleDelete}
-        />
+        <div
+            ref={handleRowRef}
+            data-command-row-index={index}
+            onPointerDown={handlePointerDown}
+            className={ROW_DRAG_CLASS_MAP[rowDragState]}
+        >
+            <div ref={handleItemRef}>
+                <CommandListItem
+                    command={command}
+                    terrain={terrain}
+                    terrainDefinitions={terrainDefinitions}
+                    displayOrder={displayOrder}
+                    isExpanded={isExpanded}
+                    isFocused={isFocused}
+                    renderDetail={renderDetail}
+                    onToggleExpand={handleToggleExpand}
+                    onSelect={handleSelect}
+                    onDelete={handleDelete}
+                />
+            </div>
+        </div>
     );
 });
 
 export function CommandList({
     commands,
     terrain,
+    commandDefinitions,
+    terrainDefinitions,
     expandedIds,
     focusedId,
-    islandOptions,
+    sectorOptions,
     onToggleExpand,
     onSelectCommand,
     onUpdateCommand,
@@ -108,12 +173,14 @@ export function CommandList({
 
     const viewportRef = useRef<HTMLDivElement | null>(null);
     const listContainerRef = useRef<HTMLDivElement | null>(null);
+    const placeholderRef = useRef<HTMLDivElement | null>(null);
 
-    const { draggingIndex, dragPhase, rowShifts, placeholderTop, placeholderHeight, registerRow, handlePointerDown } =
+    const { draggingIndex, dragPhase, placeholderInitialTop, placeholderHeight, registerRow, handlePointerDown } =
         useCommandReorder({
             itemCount: commands.length,
             viewportElementRef: viewportRef,
             listContainerElementRef: listContainerRef,
+            placeholderElementRef: placeholderRef,
             onReorder: handleReorder,
         });
 
@@ -125,16 +192,6 @@ export function CommandList({
         viewportRef,
         isReorderActive,
     });
-
-    useEffect(() => {
-        if (dragPhase === 'dragging') {
-            document.body.style.cursor = 'grabbing';
-            return () => {
-                document.body.style.cursor = '';
-            };
-        }
-        document.body.style.cursor = '';
-    }, [dragPhase]);
 
     const handleRowSelect = useCallback(
         (command: ReservationCommand) => {
@@ -151,7 +208,9 @@ export function CommandList({
         <div
             ref={viewportRef}
             data-testid="command-list-container"
-            className="flex-1 overflow-x-hidden overflow-y-auto p-2 select-none"
+            className={`flex-1 overflow-x-hidden overflow-y-auto p-2 contain-[layout_paint] select-none ${
+                dragPhase === 'dragging' ? 'cursor-grabbing' : ''
+            }`}
         >
             <div
                 ref={listContainerRef}
@@ -170,6 +229,7 @@ export function CommandList({
                         <CommandListItem
                             command={item.command}
                             terrain={terrain}
+                            terrainDefinitions={terrainDefinitions}
                             displayOrder={item.displayOrder}
                             isExpanded={false}
                             isFocused={false}
@@ -181,13 +241,14 @@ export function CommandList({
                     </div>
                 ))}
 
-                {dragPhase === 'dragging' && placeholderTop !== null && placeholderHeight !== null && (
+                {dragPhase === 'dragging' && placeholderInitialTop !== null && placeholderHeight !== null && (
                     <div
+                        ref={placeholderRef}
                         data-testid="drag-target-placeholder"
                         className="pointer-events-none absolute inset-x-0 top-0 z-0 rounded border-2 border-dashed border-slate-500/50 bg-slate-900/30 transition-transform duration-150 ease-out"
                         style={{
                             height: placeholderHeight,
-                            transform: `translateY(${placeholderTop}px)`,
+                            transform: `translate3d(0, ${placeholderInitialTop}px, 0)`,
                         }}
                     />
                 )}
@@ -196,52 +257,37 @@ export function CommandList({
                     <div className="py-12 text-center text-sm text-slate-400">予約されたコマンドはありません</div>
                 ) : (
                     commands.map((cmd, index) => {
-                        const isDraggedRow = isReorderActive && index === draggingIndex;
-                        const shiftY = rowShifts[index] ?? 0;
-
-                        let rowClass = 'relative touch-pan-y ';
-                        if (isDraggedRow) {
-                            rowClass +=
-                                dragPhase === 'dragging'
-                                    ? 'z-20 opacity-90 shadow-xl transition-none'
-                                    : 'z-20 opacity-95';
-                        } else if (isReorderActive) {
-                            rowClass += 'z-10 transition-transform duration-150 ease-out';
-                        } else {
-                            rowClass += 'z-10';
+                        let rowDragState: RowDragVisualState = 'idle';
+                        if (isReorderActive) {
+                            if (index === draggingIndex) {
+                                rowDragState = dragPhase === 'dragging' ? 'dragging-self' : 'settling-self';
+                            } else {
+                                rowDragState = dragPhase === 'dragging' ? 'dragging-other' : 'settling-other';
+                            }
                         }
 
-                        // ドラッグ行は ref 経由で直接 transform を制御するため、style.transform を渡さない
-                        const rowStyle =
-                            !isDraggedRow && isReorderActive ? { transform: `translateY(${shiftY}px)` } : undefined;
-
                         return (
-                            <div
+                            <CommandListRowItem
                                 key={cmd.id}
-                                ref={(el) => {
-                                    setRowRef(cmd.id, el);
-                                    registerRow(index, el);
-                                }}
-                                data-command-row-index={index}
-                                onPointerDown={(e) => handlePointerDown(e, index)}
-                                className={rowClass}
-                                style={rowStyle}
-                            >
-                                <div ref={(el) => setItemRef(cmd.id, el)}>
-                                    <CommandListRowItem
-                                        command={cmd}
-                                        terrain={terrain}
-                                        displayOrder={index + 1}
-                                        isExpanded={expandedIds.has(cmd.id)}
-                                        isFocused={focusedId === cmd.id}
-                                        islandOptions={islandOptions}
-                                        onToggleExpand={onToggleExpand}
-                                        onSelectCommand={handleRowSelect}
-                                        onUpdateCommand={onUpdateCommand}
-                                        onDeleteCommand={onDeleteCommand}
-                                    />
-                                </div>
-                            </div>
+                                command={cmd}
+                                index={index}
+                                rowDragState={rowDragState}
+                                terrain={terrain}
+                                commandDefinitions={commandDefinitions}
+                                terrainDefinitions={terrainDefinitions}
+                                displayOrder={index + 1}
+                                isExpanded={expandedIds.has(cmd.id)}
+                                isFocused={focusedId === cmd.id}
+                                sectorOptions={sectorOptions}
+                                setRowRef={setRowRef}
+                                setItemRef={setItemRef}
+                                registerRow={registerRow}
+                                onRowPointerDown={handlePointerDown}
+                                onToggleExpand={onToggleExpand}
+                                onSelectCommand={handleRowSelect}
+                                onUpdateCommand={onUpdateCommand}
+                                onDeleteCommand={onDeleteCommand}
+                            />
                         );
                     })
                 )}

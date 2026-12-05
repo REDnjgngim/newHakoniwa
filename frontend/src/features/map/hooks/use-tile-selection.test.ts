@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { useTileSelection } from './use-tile-selection';
 import type { AnimationLoopController } from '../engine/types';
-import type { SectorTerrainData, TileCoord } from '@/shared/terrain-types';
+import type { Coordinate, SectorData } from '@/shared/terrain-types';
 
 function createCursorLoop(): AnimationLoopController {
     return {
@@ -12,13 +12,13 @@ function createCursorLoop(): AnimationLoopController {
 }
 
 describe('useTileSelection', () => {
-    const terrain_grid: SectorTerrainData['terrain_grid'] = [
+    const terrainGrid: SectorData['terrainGrid'] = [
         [{ type: 'sea' }, { type: 'plains' }],
         [{ type: 'sea' }, { type: 'mountain' }],
     ];
 
     it('handleTileConfirm が onSelect を呼ぶ', () => {
-        const selectedTileRef: { current: TileCoord | null } = { current: null };
+        const selectedTileRef: { current: Coordinate | null } = { current: null };
         const cursorAnimStartRef = { current: 0 };
         const cursorLoop = createCursorLoop();
         const onSelect = vi.fn();
@@ -28,7 +28,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
             })
         );
@@ -37,7 +37,7 @@ describe('useTileSelection', () => {
     });
 
     it('clearSelection が selectedTileRef を null にし、cursorLoop.stop と renderOverlay と onSelect(null) を呼ぶ', () => {
-        const selectedTileRef: { current: TileCoord | null } = { current: { x: 1, y: 1 } };
+        const selectedTileRef: { current: Coordinate | null } = { current: { x: 1, y: 1 } };
         const cursorAnimStartRef = { current: 0 };
         const cursorLoop = createCursorLoop();
         const onSelect = vi.fn();
@@ -48,7 +48,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
                 renderOverlay,
             })
@@ -63,7 +63,7 @@ describe('useTileSelection', () => {
     });
 
     it('selectedTileRef が既に null の場合 clearSelection は何もしない', () => {
-        const selectedTileRef: { current: TileCoord | null } = { current: null };
+        const selectedTileRef: { current: Coordinate | null } = { current: null };
         const cursorAnimStartRef = { current: 0 };
         const cursorLoop = createCursorLoop();
         const onSelect = vi.fn();
@@ -74,7 +74,7 @@ describe('useTileSelection', () => {
                 selectedTileRef,
                 cursorAnimStartRef,
                 cursorLoop,
-                terrain_grid,
+                terrainGrid,
                 onSelect,
                 renderOverlay,
             })
@@ -88,24 +88,25 @@ describe('useTileSelection', () => {
     });
 
     it('selectedCoord の外部変更にカーソルを同期し、onSelect は再通知しない', () => {
-        const selectedTileRef: { current: TileCoord | null } = { current: null };
+        const selectedTileRef: { current: Coordinate | null } = { current: null };
         const cursorAnimStartRef = { current: 0 };
         const cursorLoop = createCursorLoop();
         const onSelect = vi.fn();
         const renderOverlay = vi.fn();
+        const initialCoord: Coordinate | null = null;
 
-        const { rerender } = renderHook(
-            ({ selectedCoord }: { selectedCoord: TileCoord | null }) =>
+        const { rerender } = renderHook<ReturnType<typeof useTileSelection>, { selectedCoord: Coordinate | null }>(
+            ({ selectedCoord }) =>
                 useTileSelection({
                     selectedCoord,
                     selectedTileRef,
                     cursorAnimStartRef,
                     cursorLoop,
-                    terrain_grid,
+                    terrainGrid,
                     onSelect,
                     renderOverlay,
                 }),
-            { initialProps: { selectedCoord: null as TileCoord | null } }
+            { initialProps: { selectedCoord: initialCoord } }
         );
 
         rerender({ selectedCoord: { x: 1, y: 0 } });

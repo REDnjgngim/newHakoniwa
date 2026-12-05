@@ -1,31 +1,27 @@
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback } from 'react';
+import { ApiError } from '@/shared/api-client';
 import type { ReservationCommand, TabType } from '../types';
-import { useGameSessionState, useGameSessionActions } from '../../game-session';
+import {
+    useGameSessionCommands,
+    useGameSessionDispatch,
+    useGameSessionHistoryStatus,
+    useGameSessionMasters,
+} from '../../game-session';
 import { BottomSheetContainer } from './BottomSheetContainer';
 import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
 import { PanelFooter } from './PanelFooter';
 import { ToastNotification } from './ToastNotification';
-import { mockIslands } from '../mocks/command-reservation';
 
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
 };
 
-export type CommandReservationPanelViewProps = {
-    commands: ReservationCommand[];
-    terrain?: unknown;
-    expandedIds: Set<string>;
-    focusedId: string | null;
-    islandOptions?: unknown[];
-    renderDetail?: (command: ReservationCommand) => ReactNode;
-    handlers?: unknown;
-};
-
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
-    const { commands, sectorTerrain } = useGameSessionState();
-    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, markSaved } =
-        useGameSessionActions();
+    const commands = useGameSessionCommands();
+    const { sectorTerrain, sectorOptions, commandDefinitions, terrainDefinitions } = useGameSessionMasters();
+    const { canUndo, canRedo } = useGameSessionHistoryStatus();
+    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, saveCommands } = useGameSessionDispatch();
     // タブ選択状態（デフォルト「予約」）
     const [activeTab, setActiveTab] = useState<TabType>('reservation');
 
@@ -74,11 +70,25 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
     }, [commands]);
 
     // 予約登録 [予約登録]
-    const handleSubmit = useCallback(() => {
-        markSaved();
-        setToastMessage('予約を登録しました');
-        setIsToastVisible(true);
-    }, [markSaved]);
+    const handleSubmit = useCallback(async () => {
+        try {
+            await saveCommands();
+            setToastMessage('予約を登録しました');
+            setIsToastVisible(true);
+        } catch (error) {
+            if (error instanceof ApiError) {
+                console.error('予約コマンドの保存に失敗しました:', {
+                    status: error.status,
+                    code: error.code,
+                    message: error.message,
+                    index: error.index,
+                    details: error.details,
+                });
+            } else {
+                console.error('予約コマンドの保存中に予期しないエラーが発生しました:', error);
+            }
+        }
+    }, [saveCommands]);
 
     return (
         <BottomSheetContainer>
@@ -98,13 +108,15 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                     <CommandList
                         commands={commands}
                         terrain={sectorTerrain}
+                        commandDefinitions={commandDefinitions}
+                        terrainDefinitions={terrainDefinitions}
                         expandedIds={expandedIds}
                         focusedId={focusedId}
                         onToggleExpand={handleToggleExpand}
                         onSelectCommand={handleSelectCommand}
                         onUpdateCommand={updateCommand}
                         onDeleteCommand={deleteCommand}
-                        islandOptions={mockIslands.map((i) => ({ value: i.name, label: i.name }))}
+                        sectorOptions={sectorOptions}
                         onReorderCommands={reorderCommandsById}
                     />
                     <PanelFooter
@@ -113,7 +125,9 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         onUndo={undo}
                         onRedo={redo}
                         onToggleAllAccordion={handleToggleAll}
-                        onSubmit={handleSubmit}
+                        onSubmit={() => {
+                            void handleSubmit();
+                        }}
                     />
                 </>
             ) : activeTab === 'log' ? (

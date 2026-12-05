@@ -1,23 +1,34 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import { sectorTerrain } from './features/map/mocks/sector-terrain';
-import { mockIslandStatus } from './features/island-status/mocks/island-status';
-import { mockReservationCommands } from './features/command-reservation/mocks/command-reservation';
-import { GameSessionProvider } from './features/game-session';
+import { GameSessionProvider, apiDataSource, mockDataSource } from './features/game-session';
 import { App } from './App';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('ルート要素(#root)が見つかりません');
 
-createRoot(rootElement).render(
-    <StrictMode>
-        <GameSessionProvider
-            initialSector={sectorTerrain}
-            initialIslandStatus={mockIslandStatus}
-            initialCommands={mockReservationCommands}
-        >
-            <App />
-        </GameSessionProvider>
-    </StrictMode>
-);
+const root = createRoot(rootElement);
+const dataSource = import.meta.env.VITE_USE_MOCK === 'true' ? mockDataSource : apiDataSource;
+
+async function bootstrap() {
+    const initialSession = await dataSource.load();
+
+    root.render(
+        <StrictMode>
+            <GameSessionProvider
+                initialSector={initialSession.sectorTerrain}
+                initialSectorStatus={initialSession.sectorStatus}
+                initialPeriodState={initialSession.periodState}
+                initialCommands={initialSession.commands}
+                initialSectorOptions={initialSession.sectorOptions}
+                initialCommandDefinitions={initialSession.commandDefinitions}
+                initialTerrainDefinitions={initialSession.terrainDefinitions}
+                onSaveCommands={dataSource.saveCommands}
+            >
+                <App />
+            </GameSessionProvider>
+        </StrictMode>
+    );
+}
+
+void bootstrap();

@@ -1,4 +1,4 @@
-import type { TerrainDisplay, TileCoord } from './terrain-types';
+import type { Coordinate, TerrainDisplay } from './terrain-types';
 
 type TerrainSummarySize = 'sm' | 'md';
 
@@ -22,15 +22,15 @@ const SIZE_CLASSES: Record<TerrainSummarySize, SizeClassSet> = {
 };
 
 export type TerrainSummaryProps = {
-    coord: TileCoord;
+    coord: Coordinate;
     terrain: TerrainDisplay;
-    islandName?: string;
+    sectorName?: string;
     /** sm: ホバーバブル用 / md: コマンド入力ポップアップ用 */
     size?: TerrainSummarySize;
 };
 
-/** 地形アイコン・島名・座標と地形名をまとめた共通サマリー表示 */
-export function TerrainSummary({ coord, terrain, islandName, size = 'sm' }: TerrainSummaryProps) {
+/** 地形アイコン・セクター名・座標と地形名をまとめた共通サマリー表示 */
+export function TerrainSummary({ coord, terrain, sectorName, size = 'sm' }: TerrainSummaryProps) {
     const classes = SIZE_CLASSES[size];
 
     return (
@@ -49,7 +49,7 @@ export function TerrainSummary({ coord, terrain, islandName, size = 'sm' }: Terr
                 )}
             </div>
             <div className="min-w-0 flex-1 text-left">
-                <div className="truncate text-xs font-bold text-cyan-300">{islandName ?? '所属不明'}</div>
+                <div className="truncate text-xs font-bold text-cyan-300">{sectorName ?? '所属不明'}</div>
                 <div className="truncate font-mono text-xs text-cyan-200/90 tabular-nums">
                     ({coord.x},{coord.y}) {terrain.name}
                 </div>

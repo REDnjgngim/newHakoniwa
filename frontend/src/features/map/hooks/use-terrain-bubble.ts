@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toCoordKey, usePresence, type TileCoord } from '@/shared';
+import { toCoordKey, usePresence, type Coordinate } from '@/shared';
 import type {
     HoverCell,
     PopupPosition,
@@ -10,7 +10,7 @@ import type {
 import { tileToPixel } from '../engine/geometry';
 
 export function useTerrainBubble({
-    terrain_grid,
+    terrainGrid,
     viewRef,
     baseTileSize,
     fadeOutDelayMs = 150,
@@ -27,7 +27,7 @@ export function useTerrainBubble({
     }, []);
 
     const toAnchor = useCallback(
-        (coord: TileCoord): PopupPosition => {
+        (coord: Coordinate): PopupPosition => {
             const { px, py } = tileToPixel(coord.x, coord.y, viewRef.current, baseTileSize);
             return { x: px, y: py };
         },
@@ -40,11 +40,11 @@ export function useTerrainBubble({
                 setTarget(null);
                 return;
             }
-            const terrainCell = terrain_grid[cell.y]?.[cell.x];
+            const terrainCell = terrainGrid[cell.y]?.[cell.x];
             if (!terrainCell) return;
             setTarget({ selection: { coord: cell, cell: terrainCell }, anchor: toAnchor(cell) });
         },
-        [terrain_grid, toAnchor]
+        [terrainGrid, toAnchor]
     );
 
     // パン・ズーム中は毎フレーム再描画せず、操作が落ち着いてから位置を合わせ直す

@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    CLASSIC_COMMANDS,
+    CLASSIC_DEFAULT_PERIOD_NO,
+    CLASSIC_DEFAULT_SECTOR_ID,
+    CLASSIC_REALM_ID,
+    CLASSIC_TERRAINS,
+} from '@/realms/classic';
+import type { ReservationCommand } from '../command-reservation/types';
+import { createApiDataSource } from './api-data-source';
+import { mockDataSource } from './mock-data-source';
+
+function makeCommand(id = 'cmd-1'): ReservationCommand {
+    return {
+        id,
+        commandCode: 'RECLAIM',
+        commandType: 'normal',
+        name: '埋め立て',
+        estimatedTurn: 1,
+        estimatedFundsDelta: -100,
+    };
+}
+
+describe('SessionDataSource', () => {
+    const fetchMock = vi.fn<typeof fetch>();
+
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    describe('mockDataSource', () => {
+        it('load() がモックデータと sectorOptions を返し、saveCommands() が解決する', async () => {
+            const session = await mockDataSource.load();
+
+            expect(session.sectorTerrain.sectorId).toBeGreaterThan(0);
+            expect(session.periodState.realmId).toBe(CLASSIC_REALM_ID);
+            expect(session.periodState.periodNo).toBe(CLASSIC_DEFAULT_PERIOD_NO);
+            expect(session.commands.length).toBeGreaterThan(0);
+            expect(session.sectorOptions.length).toBeGreaterThan(0);
+            expect(session.sectorOptions[0]).toEqual({
+                value: session.sectorOptions[0].value,
+                label: session.sectorOptions[0].label,
+            });
+            expect(session.commandDefinitions).toEqual(CLASSIC_COMMANDS);
+            expect(session.terrainDefinitions).toEqual(CLASSIC_TERRAINS);
+            expect(fetchMock).not.toHaveBeenCalled();
+
+            await expect(mockDataSource.saveCommands([makeCommand()])).resolves.toBeUndefined();
+        });
+    });
+
+    describe('createApiDataSource', () => {
+        it('load() が period / overview / map を並列取得して InitialSession を組み立てる', async () => {
+            const periodPayload = {
+                realmId: CLASSIC_REALM_ID,
+                periodNo: CLASSIC_DEFAULT_PERIOD_NO,
+                globalTurn: 42,
+                nextTurnAt: '2026-01-01T00:00:00.000Z',
+            };
+            const overviewPayload = {
+                sectorId: CLASSIC_DEFAULT_SECTOR_ID,
+                status: {
+                    name: 'API島',
+                    rank: 1,
+                    population: 1000,
+                    funds: 500,
+                    food: 300,
+                    area: 10,
+                    farm: 100,
+                    factory: 100,
+                    mine: 50,
+                    unemployed: 50,
+                },
+                commands: [makeCommand()],
+            };
+            const mapPayload = {
+                sectorId: CLASSIC_DEFAULT_SECTOR_ID,
+                mapWidth: 12,
+                mapHeight: 12,
+                terrainGrid: [[{ type: 'sea' }]],
+                objects: [],
+                units: [],
+            };
+            const mastersPayload = {
+                terrains: [{ terrainType: 'sea', name: 'サーバー海' }],
+                layers: [{ id: 1, name: '地形', order: 0, category: 'terrain' }],
+                commands: [
+                    { commandCode: 'RECLAIM', name: 'サーバー埋め立て', commandType: 'fast', hasCoordinate: true },
+                ],
+            };
+
+            fetchMock.mockImplementation((input) => {
+                const url = String(input);
+                if (url === `/api/realms/${CLASSIC_REALM_ID}/periods/${CLASSIC_DEFAULT_PERIOD_NO}`) {
+                    return Promise.resolve(new Response(JSON.stringify(periodPayload), { status: 200 }));
+                }
+                if (url === `/api/realms/${CLASSIC_REALM_ID}/sectors/${CLASSIC_DEFAULT_SECTOR_ID}`) {
+                    return Promise.resolve(new Response(JSON.stringify(overviewPayload), { status: 200 }));
+                }
+                if (url === `/api/realms/${CLASSIC_REALM_ID}/sectors/${CLASSIC_DEFAULT_SECTOR_ID}/map`) {
+                    return Promise.resolve(new Response(JSON.stringify(mapPayload), { status: 200 }));
+                }
+                if (url === `/api/realms/${CLASSIC_REALM_ID}/masters`) {
+                    return Promise.resolve(new Response(JSON.stringify(mastersPayload), { status: 200 }));
+                }
+                return Promise.reject(new Error(`Unexpected URL: ${url}`));
+            });
+
+            const dataSource = createApiDataSource();
+            const session = await dataSource.load();
+
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+            expect(session.periodState).toEqual(periodPayload);
+            expect(session.sectorStatus).toEqual(overviewPayload.status);
+            expect(session.commands).toEqual(overviewPayload.commands);
+            expect(session.sectorTerrain).toEqual(mapPayload);
+            expect(session.sectorOptions.length).toBeGreaterThan(0);
+            expect(session.terrainDefinitions[0]).toMatchObject({ type: 'sea', name: 'サーバー海' });
+            expect(session.commandDefinitions[0]).toMatchObject({
+                commandCode: 'RECLAIM',
+                name: 'サーバー埋め立て',
+                commandType: 'fast',
+                hasCoordinate: true,
+                cost: 150,
+            });
+        });
+
+        it('saveCommands() が指定 realmId / sectorId で PUT 保存を呼び出す', async () => {
+            const commands = [makeCommand('cmd-save-1')];
+            fetchMock.mockResolvedValue(new Response(JSON.stringify({ commands }), { status: 200 }));
+
+            const dataSource = createApiDataSource({ realmId: 9001, periodNo: 3, sectorId: 7 });
+            await dataSource.saveCommands(commands);
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            const [url, init] = fetchMock.mock.calls[0];
+            expect(url).toBe('/api/realms/9001/sectors/7/commands');
+            expect(init?.method).toBe('PUT');
+        });
+    });
+});

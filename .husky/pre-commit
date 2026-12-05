@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
 
-(cd frontend && npx lint-staged)
-# (cd backend && npx lint-staged)
+if git diff --cached --name-only | grep -q '^frontend/'; then
+  (cd frontend && npx lint-staged && npx tsc --noEmit -p tsconfig.app.json)
+fi
+
+if git diff --cached --name-only | grep -q '^backend/.*\.py$'; then
+  (cd backend && npx lint-staged && uv run pyright && uv run pytest)
+fi

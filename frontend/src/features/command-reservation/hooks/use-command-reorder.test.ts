@@ -131,10 +131,17 @@ describe('useCommandReorder 基本動作', () => {
 
         it('確定時：transitionend で onReorder が呼ばれ、idle に戻り style がクリアされる', () => {
             const { viewport, row0, handle0, row1 } = setupTwoRowsViewport();
+            const placeholder = document.createElement('div');
             const ref = { current: viewport };
+            const placeholderRef = { current: placeholder };
             const onReorder = vi.fn();
             const { result } = renderHook(() =>
-                useCommandReorder({ itemCount: 2, viewportElementRef: ref, onReorder })
+                useCommandReorder({
+                    itemCount: 2,
+                    viewportElementRef: ref,
+                    placeholderElementRef: placeholderRef,
+                    onReorder,
+                })
             );
 
             act(() => {
@@ -152,11 +159,11 @@ describe('useCommandReorder 基本動作', () => {
             });
 
             expect(result.current.dragPhase).toBe('dragging');
-            expect(result.current.dragOverIndex).toBe(1);
-            expect(result.current.rowShifts).toEqual([0, -60]);
-            expect(result.current.placeholderTop).toBe(60);
+            expect(result.current.placeholderInitialTop).toBe(0);
             expect(result.current.placeholderHeight).toBe(52);
-            expect(row0.style.transform).toContain('translateY(70px)');
+            expect(row0.style.transform).toContain('translate3d(0, 70px, 0)');
+            expect(row1.style.transform).toBe('translate3d(0, -60px, 0)');
+            expect(placeholder.style.transform).toBe('translate3d(0, 60px, 0)');
 
             act(() => {
                 window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 100, pointerId: 1 }));
@@ -175,6 +182,63 @@ describe('useCommandReorder 基本動作', () => {
             expect(result.current.draggingIndex).toBeNull();
             expect(row0.style.transform).toBe('');
             expect(row0.style.transition).toBe('');
+            expect(row1.style.transform).toBe('');
+        });
+
+        it('ドラッグ中の行またぎでは React 再レンダリングや毎フレームの viewport 計測を行わず直接 DOM を更新する', () => {
+            const { viewport, row0, handle0, row1 } = setupTwoRowsViewport();
+            const getViewportRect = vi.fn(() => createMockRect(0, 200));
+            viewport.getBoundingClientRect = getViewportRect;
+            const placeholder = document.createElement('div');
+            const ref = { current: viewport };
+            const placeholderRef = { current: placeholder };
+            const onReorder = vi.fn();
+            let renderCount = 0;
+
+            const { result } = renderHook(() => {
+                renderCount += 1;
+                return useCommandReorder({
+                    itemCount: 2,
+                    viewportElementRef: ref,
+                    placeholderElementRef: placeholderRef,
+                    onReorder,
+                });
+            });
+
+            act(() => {
+                result.current.registerRow(0, row0);
+                result.current.registerRow(1, row1);
+                result.current.handlePointerDown(
+                    createReactPointerDownEvent(handle0, row0, { clientY: 30, pointerId: 1 }),
+                    0
+                );
+            });
+
+            // ドラッグ開始（1回目の移動）
+            act(() => {
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 40, pointerId: 1 }));
+                vi.runOnlyPendingTimers();
+            });
+            const renderCountAfterStart = renderCount;
+            const viewportRectCallsAfterStart = getViewportRect.mock.calls.length;
+
+            // 行をまたいで上下に往復しても React 再レンダリング・viewport.getBoundingClientRect が増えない
+            act(() => {
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 100, pointerId: 1 }));
+                vi.runOnlyPendingTimers();
+            });
+            expect(row1.style.transform).toBe('translate3d(0, -60px, 0)');
+            expect(placeholder.style.transform).toBe('translate3d(0, 60px, 0)');
+
+            act(() => {
+                window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 35, pointerId: 1 }));
+                vi.runOnlyPendingTimers();
+            });
+            expect(row1.style.transform).toBe('');
+            expect(placeholder.style.transform).toBe('translate3d(0, 0px, 0)');
+
+            expect(renderCount).toBe(renderCountAfterStart);
+            expect(getViewportRect.mock.calls.length).toBe(viewportRectCallsAfterStart);
         });
 
         it('確定時：transitionend が無くてもフォールバックタイマーで onReorder が呼ばれる', () => {

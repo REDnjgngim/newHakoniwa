@@ -1,16 +1,16 @@
 import type { ReservationCommand } from '../types';
 
-export type IslandOption = {
+export type SectorOption = {
     id: string;
     name: string;
 };
 
-export const mockIslands: IslandOption[] = [
-    { id: 'island-1', name: 'Neptune島' },
-    { id: 'island-2', name: '1 2 3 4 5 6 7 8 9 0...島' },
-    { id: 'island-3', name: 'エデン島' },
-    { id: 'island-4', name: 'ポセイドン島' },
-    { id: 'island-5', name: 'アトランティス島' },
+export const mockSectors: SectorOption[] = [
+    { id: 'sector-1', name: 'Neptune島' },
+    { id: 'sector-2', name: '1 2 3 4 5 6 7 8 9 0...島' },
+    { id: 'sector-3', name: 'エデン島' },
+    { id: 'sector-4', name: 'ポセイドン島' },
+    { id: 'sector-5', name: 'アトランティス島' },
 ];
 
 export const mockReservationCommands: ReservationCommand[] = [
@@ -46,7 +46,7 @@ export const mockReservationCommands: ReservationCommand[] = [
         estimatedFundsDelta: -30,
         params: {
             missileCount: 28,
-            targetIsland: 'Neptune島',
+            targetSector: 'Neptune島',
         },
     },
     {

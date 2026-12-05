@@ -4,14 +4,14 @@ import { CommandInputHeader } from './CommandInputHeader';
 import { CommandInputGrid } from './CommandInputGrid';
 import type { CommandInputPopupProps } from '../types';
 
-type CommandInputContentProps = Pick<CommandInputPopupProps, 'coord' | 'terrain' | 'islandName' | 'onSelectCommand'>;
+type CommandInputContentProps = Pick<CommandInputPopupProps, 'coord' | 'terrain' | 'sectorName' | 'onSelectCommand'>;
 
-function CommandInputContent({ coord, terrain, islandName, onSelectCommand }: CommandInputContentProps) {
+function CommandInputContent({ coord, terrain, sectorName, onSelectCommand }: CommandInputContentProps) {
     const { activeMode, setActiveMode, quantity, setQuantity, visibleCommands } = useCommandInput();
 
     return (
         <>
-            <TerrainSummary size="md" coord={coord} terrain={terrain} islandName={islandName} />
+            <TerrainSummary size="md" coord={coord} terrain={terrain} sectorName={sectorName} />
             <div className="mt-1 border-t border-cyan-400/30 pt-1">
                 <CommandInputHeader
                     activeMode={activeMode}
@@ -32,14 +32,14 @@ function CommandInputContent({ coord, terrain, islandName, onSelectCommand }: Co
 export function CommandInputPopup({
     coord,
     terrain,
-    islandName,
+    sectorName,
     visible,
     onClose,
     onSelectCommand,
 }: CommandInputPopupProps) {
     return (
         <div
-            className={`absolute top-1/2 left-1/2 z-40 w-4/5 max-w-120 -translate-x-1/2 rounded-xs border border-cyan-400/50 bg-[rgba(10,25,45,0.75)] shadow-[0_0_20px_rgba(6,182,212,0.25)] transition-all duration-150 ease-out md:w-1/3 md:max-w-none ${
+            className={`absolute top-1/2 left-1/2 z-40 w-4/5 max-w-120 -translate-x-1/2 rounded-xs border border-cyan-400/50 bg-[rgba(10,25,45,0.75)] shadow-[0_0_20px_rgba(6,182,212,0.25)] backdrop-blur-xs transition-opacity duration-150 ease-out md:w-1/3 md:max-w-none ${
                 visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
             }`}
         >
@@ -55,7 +55,7 @@ export function CommandInputPopup({
                 key={toCoordKey(coord)}
                 coord={coord}
                 terrain={terrain}
-                islandName={islandName}
+                sectorName={sectorName}
                 onSelectCommand={onSelectCommand}
             />
         </div>

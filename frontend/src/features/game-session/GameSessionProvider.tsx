@@ -1,42 +1,103 @@
-import { useCallback, useMemo, useState } from 'react';
-import type { Coordinate, SectorTerrainData } from '@/shared/terrain-types';
-import type { IslandStatus } from '../island-status/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CLASSIC_COMMANDS, CLASSIC_DEFAULT_PERIOD_NO, CLASSIC_REALM_ID, CLASSIC_TERRAINS } from '@/realms/classic';
+import type { Coordinate, SectorData, TerrainDefinition } from '@/shared/terrain-types';
+import type { PeriodState } from '@/shared/period-types';
+import type { CommandDefinition } from '../command-reservation/command-definition-types';
+import type { SectorSearchOption } from '../command-reservation/types';
+import type { SectorStatus } from '../sector-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
-import { GameSessionContext, GameSessionStateContext, GameSessionActionsContext } from './context';
+import {
+    GameSessionStateContext,
+    GameSessionActionsContext,
+    GameSessionMastersContext,
+    GameSessionSelectedCoordinateContext,
+    GameSessionCommandsContext,
+    GameSessionHistoryStatusContext,
+    GameSessionDispatchContext,
+} from './context';
 import type {
-    GameSessionContextValue,
     GameSessionProviderProps,
     GameSessionStateContextValue,
     GameSessionActionsContextValue,
+    GameSessionMasters,
+    GameSessionHistoryStatus,
+    GameSessionDispatch,
 } from './types';
+
+const DEFAULT_PERIOD_STATE: PeriodState = {
+    realmId: CLASSIC_REALM_ID,
+    periodNo: CLASSIC_DEFAULT_PERIOD_NO,
+    globalTurn: 0,
+    nextTurnAt: '1970-01-01T00:00:00.000Z',
+};
+
+const DEFAULT_TERRAIN_DEFINITIONS: TerrainDefinition[] = [...CLASSIC_TERRAINS];
 
 export function GameSessionProvider({
     children,
     initialSector,
-    initialIslandStatus,
+    initialSectorStatus,
+    initialPeriodState = DEFAULT_PERIOD_STATE,
     initialCommands = [],
+    initialSectorOptions = [],
+    initialCommandDefinitions = CLASSIC_COMMANDS,
+    initialTerrainDefinitions = DEFAULT_TERRAIN_DEFINITIONS,
+    onSaveCommands,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
-    const [sectorTerrain] = useState<SectorTerrainData>(initialSector);
-    const [islandStatus] = useState<IslandStatus>(initialIslandStatus);
+    const [sectorTerrain] = useState<SectorData>(initialSector);
+    const [sectorStatus] = useState<SectorStatus>(initialSectorStatus);
+    const [periodState] = useState<PeriodState>(initialPeriodState);
+    const [sectorOptions] = useState<SectorSearchOption[]>(initialSectorOptions);
+    const [commandDefinitions] = useState<CommandDefinition[]>(initialCommandDefinitions);
+    const [terrainDefinitions] = useState<TerrainDefinition[]>(initialTerrainDefinitions);
 
     const history = useReservationHistory(initialCommands);
+    const { commands, markSaved } = history;
+
+    const commandsRef = useRef(commands);
+    const onSaveCommandsRef = useRef(onSaveCommands);
+
+    useEffect(() => {
+        commandsRef.current = commands;
+    }, [commands]);
+
+    useEffect(() => {
+        onSaveCommandsRef.current = onSaveCommands;
+    }, [onSaveCommands]);
 
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
     }, []);
 
-    const stateValue: GameSessionStateContextValue = useMemo(
+    const saveCommands = useCallback(async () => {
+        const snapshot = commandsRef.current;
+        await onSaveCommandsRef.current?.(snapshot);
+        markSaved(snapshot);
+    }, [markSaved]);
+
+    const mastersValue: GameSessionMasters = useMemo(
         () => ({
-            selectedCoordinate,
             sectorTerrain,
-            islandStatus,
-            commands: history.commands,
+            sectorStatus,
+            periodState,
+            sectorOptions,
+            commandDefinitions,
+            terrainDefinitions,
         }),
-        [selectedCoordinate, sectorTerrain, islandStatus, history.commands]
+        [sectorTerrain, sectorStatus, periodState, sectorOptions, commandDefinitions, terrainDefinitions]
     );
 
-    const actionsValue: GameSessionActionsContextValue = useMemo(
+    const historyStatusValue: GameSessionHistoryStatus = useMemo(
+        () => ({
+            canUndo: history.canUndo,
+            canRedo: history.canRedo,
+            isDirty: history.isDirty,
+        }),
+        [history.canUndo, history.canRedo, history.isDirty]
+    );
+
+    const dispatchValue: GameSessionDispatch = useMemo(
         () => ({
             selectTile,
             addCommand: history.addCommand,
@@ -46,10 +107,8 @@ export function GameSessionProvider({
             reorderCommandsById: history.reorderCommandsById,
             undo: history.undo,
             redo: history.redo,
-            canUndo: history.canUndo,
-            canRedo: history.canRedo,
-            isDirty: history.isDirty,
             markSaved: history.markSaved,
+            saveCommands,
             resetCommands: history.resetCommands,
         }),
         [
@@ -61,24 +120,56 @@ export function GameSessionProvider({
             history.reorderCommandsById,
             history.undo,
             history.redo,
-            history.canUndo,
-            history.canRedo,
-            history.isDirty,
             history.markSaved,
+            saveCommands,
             history.resetCommands,
         ]
     );
 
-    const value: GameSessionContextValue = useMemo(
-        () => ({ ...stateValue, ...actionsValue }),
-        [stateValue, actionsValue]
+    const stateValue: GameSessionStateContextValue = useMemo(
+        () => ({
+            selectedCoordinate,
+            sectorTerrain,
+            sectorStatus,
+            periodState,
+            commands: history.commands,
+            sectorOptions,
+            commandDefinitions,
+            terrainDefinitions,
+        }),
+        [
+            selectedCoordinate,
+            sectorTerrain,
+            sectorStatus,
+            periodState,
+            history.commands,
+            sectorOptions,
+            commandDefinitions,
+            terrainDefinitions,
+        ]
+    );
+
+    const actionsValue: GameSessionActionsContextValue = useMemo(
+        () => ({
+            ...dispatchValue,
+            ...historyStatusValue,
+        }),
+        [dispatchValue, historyStatusValue]
     );
 
     return (
-        <GameSessionStateContext value={stateValue}>
-            <GameSessionActionsContext value={actionsValue}>
-                <GameSessionContext value={value}>{children}</GameSessionContext>
-            </GameSessionActionsContext>
-        </GameSessionStateContext>
+        <GameSessionMastersContext value={mastersValue}>
+            <GameSessionDispatchContext value={dispatchValue}>
+                <GameSessionSelectedCoordinateContext value={selectedCoordinate}>
+                    <GameSessionCommandsContext value={history.commands}>
+                        <GameSessionHistoryStatusContext value={historyStatusValue}>
+                            <GameSessionStateContext value={stateValue}>
+                                <GameSessionActionsContext value={actionsValue}>{children}</GameSessionActionsContext>
+                            </GameSessionStateContext>
+                        </GameSessionHistoryStatusContext>
+                    </GameSessionCommandsContext>
+                </GameSessionSelectedCoordinateContext>
+            </GameSessionDispatchContext>
+        </GameSessionMastersContext>
     );
 }

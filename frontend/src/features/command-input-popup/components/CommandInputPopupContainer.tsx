@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { getTerrainCellAt, resolveTerrainDisplay, usePresence } from '@/shared';
-import { useGameSessionActions, useGameSessionState } from '@/features/game-session';
+import { useGameSessionDispatch, useGameSessionMasters, useSelectedCoordinate } from '@/features/game-session';
 import { buildReservationCommandFromDefinition, type CommandDefinition } from '@/features/command-reservation';
 import { COMMAND_POPUP_EXIT_MS } from '../command-input-logic';
 import { CommandInputPopup } from './CommandInputPopup';
@@ -9,8 +9,9 @@ import type { CommandInputPopupContainerProps, CommandInputTarget } from '../typ
 const POPUP_PRESENCE_KEY = 'command-input-popup';
 
 export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopupContainerProps) {
-    const { selectedCoordinate, sectorTerrain, islandStatus } = useGameSessionState();
-    const { addCommand, selectTile } = useGameSessionActions();
+    const selectedCoordinate = useSelectedCoordinate();
+    const { sectorTerrain, sectorStatus } = useGameSessionMasters();
+    const { addCommand, selectTile } = useGameSessionDispatch();
 
     // 選択座標と地形データからコマンド入力の対象を決める（セルがない座標は対象にしない）
     const target = useMemo<CommandInputTarget | null>(() => {
@@ -43,7 +44,7 @@ export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopup
             key={presence.key}
             coord={presence.item.coord}
             terrain={resolveTerrainDisplay(presence.item.cell.type, resolveTerrain)}
-            islandName={islandStatus.name}
+            sectorName={sectorStatus.name}
             visible={presence.visible}
             onClose={handleClose}
             onSelectCommand={handleSelectCommand}

@@ -13,7 +13,7 @@ export function canExecuteCommand(
 ): CommandExecutionResult {
     if (def.hasCoordinate) {
         if (!coord) return { ok: false, reason: '座標が必要です' };
-        const terrain = sector.terrain_grid[coord.y]?.[coord.x];
+        const terrain = sector.terrainGrid[coord.y]?.[coord.x];
         if (!terrain) return { ok: false, reason: '範囲外の座標です' };
         if (def.allowedTerrains && def.allowedTerrains.length > 0) {
             if (!def.allowedTerrains.includes(terrain.type)) {

@@ -3,8 +3,6 @@ export type Coordinate = {
     y: number;
 };
 
-export type TileCoord = Coordinate;
-
 export type TerrainType = string;
 
 export type TerrainDefinition = {
@@ -25,7 +23,7 @@ export type TerrainDisplay = {
 
 export type TerrainCell = {
     type: TerrainType;
-    has_impact_mark?: boolean;
+    hasImpactMark?: boolean;
 };
 
 export type LayerDefinition = {
@@ -54,15 +52,12 @@ export type Unit = {
 };
 
 export type SectorData = {
-    sector_id: number;
-    map_width: number;
-    map_height: number;
-    terrain_grid: TerrainCell[][];
+    sectorId: number;
+    mapWidth: number;
+    mapHeight: number;
+    terrainGrid: TerrainCell[][];
     objects: MapObject[];
     units: Unit[];
     /** このセクター（マップ）で有効なレイヤー一覧 */
     layers?: LayerDefinition[];
 };
-
-// 後方互換用エイリアス（既存コード・テストが SectorTerrainData を参照し続けるため）
-export type SectorTerrainData = SectorData;

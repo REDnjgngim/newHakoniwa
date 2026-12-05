@@ -2,7 +2,6 @@ import {
     useCallback,
     useEffect,
     useLayoutEffect,
-    useMemo,
     useRef,
     useState,
     type PointerEvent as ReactPointerEvent,
@@ -16,15 +15,14 @@ export type UseCommandReorderOptions = {
     itemCount: number;
     viewportElementRef: RefObject<HTMLElement | null>;
     listContainerElementRef?: RefObject<HTMLElement | null>;
+    placeholderElementRef?: RefObject<HTMLElement | null>;
     onReorder: (fromIndex: number, toIndex: number) => void;
 };
 
 export type UseCommandReorderReturn = {
     draggingIndex: number | null;
-    dragOverIndex: number | null;
     dragPhase: DragPhase;
-    rowShifts: number[];
-    placeholderTop: number | null;
+    placeholderInitialTop: number | null;
     placeholderHeight: number | null;
     registerRow: (index: number, el: HTMLElement | null) => void;
     handlePointerDown: (event: ReactPointerEvent<HTMLElement>, index: number) => void;
@@ -34,6 +32,11 @@ type DragMetrics = {
     rowTops: number[];
     visualHeights: number[];
     stepHeights: number[];
+};
+
+type ViewportBounds = {
+    top: number;
+    bottom: number;
 };
 
 type PointerDragState = {
@@ -47,6 +50,7 @@ type PointerDragState = {
     activated: boolean;
     sourceElement: HTMLElement | null;
     metrics: DragMetrics;
+    viewportBounds: ViewportBounds;
 };
 
 const AUTO_SCROLL_MARGIN_PX = 56;
@@ -126,14 +130,20 @@ function startSettleTransition(sourceEl: HTMLElement, dropOffset: number, onComp
     sourceEl.addEventListener('transitionend', handleTransitionEnd);
     fallbackTimerId = window.setTimeout(finish, SETTLE_FALLBACK_MS);
     sourceEl.style.transition = `transform ${SETTLE_DURATION_MS}ms ${SETTLE_EASING}`;
-    sourceEl.style.transform = `translateY(${dropOffset}px) scale(1)`;
+    sourceEl.style.transform = `translate3d(0, ${dropOffset}px, 0) scale(1)`;
 
     return cleanup;
 }
 
 /** PC・スマホ共通の Pointer Events による並び替え操作 */
 export function useCommandReorder(options: UseCommandReorderOptions): UseCommandReorderReturn {
-    const { itemCount, viewportElementRef: viewportRef, listContainerElementRef, onReorder } = options;
+    const {
+        itemCount,
+        viewportElementRef: viewportRef,
+        listContainerElementRef,
+        placeholderElementRef,
+        onReorder,
+    } = options;
     const itemCountRef = useRef(itemCount);
     const onReorderRef = useRef(onReorder);
     useEffect(() => {
@@ -145,27 +155,46 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
 
     const rowElementsRef = useRef<Map<number, HTMLElement>>(new Map());
     const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
-    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
     const [dragPhase, setDragPhase] = useState<DragPhase>('idle');
-    const [dragMetrics, setDragMetrics] = useState<DragMetrics | null>(null);
+    const [placeholderInitialTop, setPlaceholderInitialTop] = useState<number | null>(null);
+    const [placeholderHeight, setPlaceholderHeight] = useState<number | null>(null);
 
     const dragOverIndexRef = useRef<number | null>(null);
     const pointerStateRef = useRef<PointerDragState | null>(null);
     const activeSourceElementRef = useRef<HTMLElement | null>(null);
+    const shiftedElementsRef = useRef<Set<HTMLElement>>(new Set());
+    const appliedRowShiftsRef = useRef<number[]>([]);
+    const placeholderTopRef = useRef<number | null>(null);
     const rafIdRef = useRef<number | null>(null);
     const suppressClickUntilRef = useRef(0);
     const settleCleanupRef = useRef<(() => void) | null>(null);
 
-    // idle 遷移時の DOM コミット後（ペイント前）にインライン style を解除し、並び替え確定との 1 フレームずれによるチラつきを防ぐ
+    // ドラッグ開始直後のプレースホルダー初期位置同期と、idle 遷移時の DOM コミット後スタイル一括解除
     useLayoutEffect(() => {
+        if (dragPhase === 'dragging') {
+            const placeholderEl = placeholderElementRef?.current;
+            const currentTop = placeholderTopRef.current;
+            if (placeholderEl && currentTop !== null) {
+                placeholderEl.style.transform = `translate3d(0, ${currentTop}px, 0)`;
+            }
+            return;
+        }
         if (dragPhase !== 'idle') return;
-        const el = activeSourceElementRef.current;
-        if (!el) return;
-        el.style.transition = '';
-        el.style.transform = '';
-        el.style.willChange = '';
-        activeSourceElementRef.current = null;
-    }, [dragPhase]);
+        const sourceEl = activeSourceElementRef.current;
+        if (sourceEl) {
+            sourceEl.style.transition = '';
+            sourceEl.style.transform = '';
+            sourceEl.style.willChange = '';
+            activeSourceElementRef.current = null;
+        }
+        shiftedElementsRef.current.forEach((rowEl) => {
+            rowEl.style.transform = '';
+            rowEl.style.willChange = '';
+        });
+        shiftedElementsRef.current.clear();
+        appliedRowShiftsRef.current = [];
+        placeholderTopRef.current = null;
+    }, [dragPhase, placeholderElementRef]);
 
     const registerRow = useCallback((index: number, el: HTMLElement | null) => {
         if (el) {
@@ -188,14 +217,51 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
         dragOverIndexRef.current = null;
     }, [cancelPendingFrame]);
 
+    // ドラッグ中の行シフトとプレースホルダー位置を React 再レンダリングなしで直接 DOM へ反映する
+    const applyOverStateToDom = useCallback(
+        (metrics: DragMetrics, fromIndex: number, toIndex: number) => {
+            const nextShifts = calcRowShifts({
+                heights: metrics.stepHeights,
+                fromIndex,
+                toIndex,
+            });
+            const prevShifts = appliedRowShiftsRef.current;
+
+            for (let i = 0; i < nextShifts.length; i += 1) {
+                if (i === fromIndex) continue;
+                const shiftY = nextShifts[i] ?? 0;
+                const prevShiftY = prevShifts[i] ?? 0;
+                if (shiftY === prevShiftY) continue;
+                const rowEl = rowElementsRef.current.get(i);
+                if (!rowEl) continue;
+                rowEl.style.transform = shiftY !== 0 ? `translate3d(0, ${shiftY}px, 0)` : '';
+                shiftedElementsRef.current.add(rowEl);
+            }
+            appliedRowShiftsRef.current = nextShifts;
+
+            const startTop = metrics.rowTops[fromIndex] ?? 0;
+            const offset = calcDropOffset({
+                heights: metrics.stepHeights,
+                fromIndex,
+                toIndex,
+            });
+            const nextPlaceholderTop = startTop + offset;
+            placeholderTopRef.current = nextPlaceholderTop;
+            const placeholderEl = placeholderElementRef?.current;
+            if (placeholderEl) {
+                placeholderEl.style.transform = `translate3d(0, ${nextPlaceholderTop}px, 0)`;
+            }
+        },
+        [placeholderElementRef]
+    );
+
     const autoScrollViewport = useCallback(
-        (clientY: number) => {
+        (clientY: number, bounds: ViewportBounds) => {
             const viewport = viewportRef.current;
             if (!viewport) return;
-            const rect = viewport.getBoundingClientRect();
-            if (clientY < rect.top + AUTO_SCROLL_MARGIN_PX) {
+            if (clientY < bounds.top + AUTO_SCROLL_MARGIN_PX) {
                 viewport.scrollTop -= AUTO_SCROLL_STEP_PX;
-            } else if (clientY > rect.bottom - AUTO_SCROLL_MARGIN_PX) {
+            } else if (clientY > bounds.bottom - AUTO_SCROLL_MARGIN_PX) {
                 viewport.scrollTop += AUTO_SCROLL_STEP_PX;
             }
         },
@@ -223,6 +289,7 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
             }
 
             const containerEl = listContainerElementRef?.current ?? viewport;
+            const viewportRect = viewport.getBoundingClientRect();
             const metrics = measureDragMetrics(itemCountRef.current, rowElementsRef.current, containerEl);
             const startScrollTop = viewport.scrollTop;
 
@@ -237,6 +304,10 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
                 activated: false,
                 sourceElement,
                 metrics,
+                viewportBounds: {
+                    top: viewportRect.top,
+                    bottom: viewportRect.bottom,
+                },
             };
         },
         [listContainerElementRef, viewportRef]
@@ -248,14 +319,14 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
             const state = pointerStateRef.current;
             if (!state || !state.activated) return;
 
-            autoScrollViewport(state.currentClientY);
+            autoScrollViewport(state.currentClientY, state.viewportBounds);
             const currentScrollTop = viewportRef.current?.scrollTop ?? state.startScrollTop;
             const scrollDelta = currentScrollTop - state.startScrollTop;
             const pointerDeltaY = state.currentClientY - state.startClientY;
             const totalDeltaY = pointerDeltaY + scrollDelta;
 
             if (state.sourceElement) {
-                state.sourceElement.style.transform = `translateY(${totalDeltaY}px) scale(1.03)`;
+                state.sourceElement.style.transform = `translate3d(0, ${totalDeltaY}px, 0) scale(1.03)`;
             }
 
             const { rowTops, visualHeights, stepHeights } = state.metrics;
@@ -275,7 +346,7 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
 
             if (nextOver !== dragOverIndexRef.current) {
                 dragOverIndexRef.current = nextOver;
-                setDragOverIndex(nextOver);
+                applyOverStateToDom(state.metrics, state.startIndex, nextOver);
             }
         };
 
@@ -292,12 +363,17 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
                 state.activated = true;
                 dragOverIndexRef.current = state.startIndex;
                 activeSourceElementRef.current = state.sourceElement;
+                appliedRowShiftsRef.current = [];
                 if (state.sourceElement) {
                     state.sourceElement.style.willChange = 'transform';
                 }
-                setDragMetrics(state.metrics);
+                const startTop = state.metrics.rowTops[state.startIndex] ?? 0;
+                const height =
+                    state.metrics.visualHeights[state.startIndex] ?? state.metrics.stepHeights[state.startIndex] ?? 0;
+                placeholderTopRef.current = startTop;
+                setPlaceholderInitialTop(startTop);
+                setPlaceholderHeight(height > 0 ? height : null);
                 setDraggingIndex(state.startIndex);
-                setDragOverIndex(state.startIndex);
                 setDragPhase('dragging');
             }
 
@@ -326,7 +402,7 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
             }
 
             if (cancelled) {
-                setDragOverIndex(fromIndex);
+                applyOverStateToDom(metrics, fromIndex, fromIndex);
             }
 
             const dropOffset = calcDropOffset({
@@ -343,8 +419,8 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
                 }
 
                 setDraggingIndex(null);
-                setDragOverIndex(null);
-                setDragMetrics(null);
+                setPlaceholderInitialTop(null);
+                setPlaceholderHeight(null);
                 setDragPhase('idle');
             };
 
@@ -389,42 +465,12 @@ export function useCommandReorder(options: UseCommandReorderOptions): UseCommand
             window.removeEventListener('click', handleClickCapture, true);
             window.removeEventListener('touchmove', handleTouchMove);
         };
-    }, [autoScrollViewport, cancelPendingFrame, clearPointerState, viewportRef]);
-
-    const rowShifts = useMemo(() => {
-        if (dragPhase === 'idle' || draggingIndex === null || dragOverIndex === null || !dragMetrics) {
-            return [];
-        }
-        return calcRowShifts({
-            heights: dragMetrics.stepHeights,
-            fromIndex: draggingIndex,
-            toIndex: dragOverIndex,
-        });
-    }, [dragMetrics, dragOverIndex, dragPhase, draggingIndex]);
-
-    const { placeholderTop, placeholderHeight } = useMemo(() => {
-        if (dragPhase !== 'dragging' || draggingIndex === null || dragOverIndex === null || !dragMetrics) {
-            return { placeholderTop: null, placeholderHeight: null };
-        }
-        const startTop = dragMetrics.rowTops[draggingIndex] ?? 0;
-        const offset = calcDropOffset({
-            heights: dragMetrics.stepHeights,
-            fromIndex: draggingIndex,
-            toIndex: dragOverIndex,
-        });
-        const height = dragMetrics.visualHeights[draggingIndex] ?? dragMetrics.stepHeights[draggingIndex] ?? 0;
-        return {
-            placeholderTop: startTop + offset,
-            placeholderHeight: height > 0 ? height : null,
-        };
-    }, [dragMetrics, dragOverIndex, dragPhase, draggingIndex]);
+    }, [applyOverStateToDom, autoScrollViewport, cancelPendingFrame, clearPointerState, viewportRef]);
 
     return {
         draggingIndex,
-        dragOverIndex,
         dragPhase,
-        rowShifts,
-        placeholderTop,
+        placeholderInitialTop,
         placeholderHeight,
         registerRow,
         handlePointerDown,

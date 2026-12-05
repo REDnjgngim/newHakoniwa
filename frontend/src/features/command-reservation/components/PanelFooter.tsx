@@ -11,7 +11,7 @@ export function PanelFooter({ canUndo, canRedo, onUndo, onRedo, onToggleAllAccor
     return (
         <div
             data-testid="panel-footer"
-            className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-700/80 bg-slate-900/95 px-3 py-2 text-xs backdrop-blur-sm select-none"
+            className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-700/80 bg-slate-900/95 px-3 py-2 text-xs select-none"
         >
             {/* 左側: Undo / Redo */}
             <div className="flex items-center gap-1.5">

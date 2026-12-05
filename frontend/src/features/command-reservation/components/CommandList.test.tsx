@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import type { ReservationCommand } from '../types';
 import { CommandList } from './CommandList';
 
@@ -89,5 +89,32 @@ describe('CommandList 空表示・行番号・id基準操作', () => {
 
         expect(onSelectCommand).toHaveBeenCalledTimes(1);
         expect(onSelectCommand).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }));
+    });
+
+    it('閉じている行の詳細は遅延マウントされ、閉じた後はアニメーション完了後にアンマウントされる', () => {
+        vi.useFakeTimers();
+        try {
+            const commands = makeCommands();
+            const { rerender } = render(<CommandList commands={commands} {...baseProps} expandedIds={new Set()} />);
+
+            // 初期状態（全閉）では詳細エディタがマウントされない
+            expect(screen.queryAllByTestId('mock-detail-editor')).toHaveLength(0);
+
+            // 1行だけ展開すると、その1行分のみマウントされる
+            rerender(<CommandList commands={commands} {...baseProps} expandedIds={new Set(['a'])} />);
+            expect(screen.getAllByTestId('mock-detail-editor')).toHaveLength(1);
+
+            // 閉じた直後はアニメーション完了までマウントを維持する
+            rerender(<CommandList commands={commands} {...baseProps} expandedIds={new Set()} />);
+            expect(screen.getAllByTestId('mock-detail-editor')).toHaveLength(1);
+
+            // アニメーション時間経過後にアンマウントされる
+            act(() => {
+                vi.advanceTimersByTime(250);
+            });
+            expect(screen.queryAllByTestId('mock-detail-editor')).toHaveLength(0);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

@@ -10,6 +10,7 @@ export function useAnimationLoop(
     onFrame: (nowMs: number, self: AnimationLoopController) => void
 ): AnimationLoopController {
     const frameRef = useRef<number | null>(null);
+    const activeRef = useRef(false);
     // rAFのコールバックはEffect外から呼ばれるため、useEffectEventではなくrefで最新化する
     const callbackRef = useRef(onFrame);
 
@@ -19,6 +20,7 @@ export function useAnimationLoop(
     });
 
     const stop = useCallback(() => {
+        activeRef.current = false;
         if (frameRef.current !== null) {
             cancelAnimationFrame(frameRef.current);
             frameRef.current = null;
@@ -32,17 +34,22 @@ export function useAnimationLoop(
     const start = useCallback(() => {
         // 二重起動を防ぐため、既存ループを止めてから開始する
         stop();
+        activeRef.current = true;
 
         const loop = (nowMs: number) => {
+            if (!activeRef.current) return;
+            frameRef.current = null;
             const self = controllerRef.current;
             if (self) callbackRef.current(nowMs, self);
-            frameRef.current = requestAnimationFrame(loop);
+            if (activeRef.current && frameRef.current === null) {
+                frameRef.current = requestAnimationFrame(loop);
+            }
         };
 
         frameRef.current = requestAnimationFrame(loop);
     }, [stop]);
 
-    const isRunning = useCallback(() => frameRef.current !== null, []);
+    const isRunning = useCallback(() => activeRef.current, []);
 
     // アンマウント時に必ず停止する
     useEffect(() => stop, [stop]);
