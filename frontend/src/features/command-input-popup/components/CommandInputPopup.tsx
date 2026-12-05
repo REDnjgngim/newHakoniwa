@@ -39,7 +39,7 @@ export function CommandInputPopup({
 }: CommandInputPopupProps) {
     return (
         <div
-            className={`absolute top-1/2 left-1/2 z-40 w-4/5 max-w-120 -translate-x-1/2 rounded-xs border border-cyan-400/50 bg-[rgba(10,25,45,0.75)] shadow-[0_0_20px_rgba(6,182,212,0.25)] transition-all duration-150 ease-out md:w-1/3 md:max-w-none ${
+            className={`absolute top-1/2 left-1/2 z-40 w-4/5 max-w-120 -translate-x-1/2 rounded-xs border border-cyan-400/50 bg-[rgba(10,25,45,0.75)] shadow-[0_0_20px_rgba(6,182,212,0.25)] backdrop-blur-xs transition-opacity duration-150 ease-out md:w-1/3 md:max-w-none ${
                 visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
             }`}
         >

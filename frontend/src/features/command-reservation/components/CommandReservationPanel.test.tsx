@@ -1,8 +1,9 @@
+import { Profiler } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api-client';
 import type { SectorData } from '@/shared/terrain-types';
-import { GameSessionProvider } from '../../game-session';
+import { GameSessionProvider, useGameSessionDispatch, useSelectedCoordinate } from '../../game-session';
 import type { SectorStatus } from '../../sector-status/types';
 import type { ReservationCommand } from '../types';
 import { CommandReservationPanel } from './CommandReservationPanel';
@@ -146,5 +147,41 @@ describe('CommandReservationPanel', () => {
 
         expect(screen.getByRole('option', { name: '注入テスト島A' })).toBeInTheDocument();
         expect(screen.getByRole('option', { name: '注入テスト島B' })).toBeInTheDocument();
+    });
+
+    it('タイル選択（selectedCoordinate 更新）時に CommandReservationPanel が再レンダリングされない', () => {
+        const onRender = vi.fn();
+
+        function TileSelectorStub() {
+            const selectedCoordinate = useSelectedCoordinate();
+            const { selectTile } = useGameSessionDispatch();
+            return (
+                <div>
+                    <span data-testid="selected-coord">
+                        {selectedCoordinate ? `${selectedCoordinate.x},${selectedCoordinate.y}` : 'none'}
+                    </span>
+                    <button type="button" data-testid="select-tile-btn" onClick={() => selectTile({ x: 0, y: 0 })}>
+                        select
+                    </button>
+                </div>
+            );
+        }
+
+        render(
+            <GameSessionProvider initialSector={createTestSector()} initialSectorStatus={createTestStatus()}>
+                <TileSelectorStub />
+                <Profiler id="command-reservation-panel" onRender={onRender}>
+                    <CommandReservationPanel />
+                </Profiler>
+            </GameSessionProvider>
+        );
+
+        expect(screen.getByTestId('selected-coord')).toHaveTextContent('none');
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByTestId('select-tile-btn'));
+
+        expect(screen.getByTestId('selected-coord')).toHaveTextContent('0,0');
+        expect(onRender).toHaveBeenCalledTimes(1);
     });
 });

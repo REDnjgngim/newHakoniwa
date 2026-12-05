@@ -10,9 +10,16 @@ export function calcTileRenderSize(tileSize: number, options: MapRenderOptions):
     return tileSize + options.overlapPx;
 }
 
+// 高DPR端末での過度なピクセル数・描画負荷を抑えるため、DPRに上限を設ける
+export const MAX_CANVAS_DPR = 2;
+
+export function getClampedDpr(): number {
+    return Math.min(window.devicePixelRatio || 1, MAX_CANVAS_DPR);
+}
+
 // Canvasの内部解像度をDPRに合わせ、CSSサイズと描画座標系(CSS px)を設定する
 export function setupCanvasForDpr(canvas: HTMLCanvasElement, w: number, h: number): void {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = getClampedDpr();
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     canvas.style.width = `${w}px`;

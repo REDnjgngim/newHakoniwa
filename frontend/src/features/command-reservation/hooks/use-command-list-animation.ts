@@ -48,6 +48,7 @@ export function useCommandListAnimation({
     const prevSnapshotsRef = useRef<Map<string, ExitingCommandItem>>(new Map());
     const flipAnimationsRef = useRef<Map<string, Animation>>(new Map());
     const prevCommandIdsRef = useRef<Set<string>>(new Set());
+    const prevLayoutCommandsRef = useRef<ReservationCommand[] | null>(null);
     const isInitializedRef = useRef<boolean>(false);
     const prevIsReorderActiveRef = useRef<boolean>(false);
 
@@ -157,12 +158,46 @@ export function useCommandListAnimation({
 
     // 位置変化の FLIP アニメーションと直前座標スナップショット更新
     useLayoutEffect(() => {
-        const skipFlip = isReorderActive || prevIsReorderActiveRef.current;
-        prevIsReorderActiveRef.current = isReorderActive;
+        const commandsChanged = prevLayoutCommandsRef.current !== commands;
+        prevLayoutCommandsRef.current = commands;
 
+        // ドラッグ開始・ドラッグ中は並び順が未確定のため、全行レイアウト計測を完全にスキップする
+        if (isReorderActive) {
+            prevIsReorderActiveRef.current = true;
+            return;
+        }
+
+        // キャンセルや同位置ドロップで commands が変わっていない場合も再計測をスキップする
+        if (!commandsChanged && prevIsReorderActiveRef.current) {
+            prevIsReorderActiveRef.current = false;
+            return;
+        }
+
+        const skipFlip = prevIsReorderActiveRef.current;
+        prevIsReorderActiveRef.current = false;
+
+        // 1a. 既存アニメーション中の要素から現在の translateY をまとめて読み取る（読取バッチ）
+        const currentTranslateYMap = new Map<string, number>();
+        const animsToCancel: Array<{ id: string; anim: Animation }> = [];
+        commands.forEach((cmd) => {
+            const existingAnim = flipAnimationsRef.current.get(cmd.id);
+            if (!existingAnim) return;
+            const el = rowMapRef.current.get(cmd.id);
+            currentTranslateYMap.set(cmd.id, el ? getComputedTranslateY(el) : 0);
+            animsToCancel.push({ id: cmd.id, anim: existingAnim });
+        });
+
+        // 1b. 既存アニメーションをまとめてキャンセルする（書込バッチ）
+        animsToCancel.forEach(({ id, anim }) => {
+            anim.cancel();
+            flipAnimationsRef.current.delete(id);
+        });
+
+        // 2. コンテナおよび全行の getBoundingClientRect() をまとめて読み取る（読取バッチ）
         const container = listContainerRef.current;
         const containerRect = container ? container.getBoundingClientRect() : null;
         const nextSnapshots = new Map<string, ExitingCommandItem>();
+        const pendingFlips: Array<{ id: string; el: HTMLDivElement; deltaY: number }> = [];
 
         commands.forEach((cmd, index) => {
             const el = rowMapRef.current.get(cmd.id);
@@ -177,34 +212,15 @@ export function useCommandListAnimation({
                 return;
             }
 
-            const existingAnim = flipAnimationsRef.current.get(cmd.id);
-            let currentTranslateY = 0;
-            if (existingAnim) {
-                currentTranslateY = getComputedTranslateY(el);
-                existingAnim.cancel();
-                flipAnimationsRef.current.delete(cmd.id);
-            }
-
             const rowRect = el.getBoundingClientRect();
             const nextTop = rowRect.top - containerRect.top;
             const prevSnapshot = prevSnapshotsRef.current.get(cmd.id);
+            const currentTranslateY = currentTranslateYMap.get(cmd.id) ?? 0;
 
             if (!skipFlip && prevSnapshot !== undefined) {
                 const deltaY = prevSnapshot.top + currentTranslateY - nextTop;
                 if (Math.abs(deltaY) >= 0.5 && typeof el.animate === 'function') {
-                    const anim = el.animate(
-                        [{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }],
-                        {
-                            duration: FLIP_DURATION_MS,
-                            easing: SLIDE_EASING,
-                        }
-                    );
-                    flipAnimationsRef.current.set(cmd.id, anim);
-                    anim.onfinish = () => {
-                        if (flipAnimationsRef.current.get(cmd.id) === anim) {
-                            flipAnimationsRef.current.delete(cmd.id);
-                        }
-                    };
+                    pendingFlips.push({ id: cmd.id, el, deltaY });
                 }
             }
 
@@ -214,6 +230,20 @@ export function useCommandListAnimation({
                 top: nextTop,
                 height: rowRect.height,
             });
+        });
+
+        // 3. 必要な FLIP アニメーションをまとめて開始する（書込バッチ）
+        pendingFlips.forEach(({ id, el, deltaY }) => {
+            const anim = el.animate([{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }], {
+                duration: FLIP_DURATION_MS,
+                easing: SLIDE_EASING,
+            });
+            flipAnimationsRef.current.set(id, anim);
+            anim.onfinish = () => {
+                if (flipAnimationsRef.current.get(id) === anim) {
+                    flipAnimationsRef.current.delete(id);
+                }
+            };
         });
 
         prevSnapshotsRef.current = nextSnapshots;

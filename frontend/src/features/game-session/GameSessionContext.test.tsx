@@ -4,7 +4,15 @@ import type { SectorData } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
 import { GameSessionProvider } from './GameSessionProvider';
-import { useGameSessionActions, useGameSessionState } from './use-game-session';
+import {
+    useGameSessionActions,
+    useGameSessionCommands,
+    useGameSessionDispatch,
+    useGameSessionHistoryStatus,
+    useGameSessionMasters,
+    useGameSessionState,
+    useSelectedCoordinate,
+} from './use-game-session';
 
 function createTestSector(): SectorData {
     return {
@@ -234,5 +242,125 @@ describe('GameSessionProvider saveCommands', () => {
             { value: '島1', label: '島1' },
             { value: '島2', label: '島2' },
         ]);
+    });
+});
+
+describe('GameSessionProvider 細粒度 Context 分離', () => {
+    it('selectTile やコマンド編集を行っても useGameSessionDispatch と useGameSessionMasters の参照は不変で再レンダリングされない', () => {
+        let dispatchRenderCount = 0;
+        let mastersRenderCount = 0;
+        let selectedRenderCount = 0;
+        let commandsRenderCount = 0;
+        let historyRenderCount = 0;
+
+        let latestDispatch: ReturnType<typeof useGameSessionDispatch> | undefined;
+        let latestMasters: ReturnType<typeof useGameSessionMasters> | undefined;
+
+        function DispatchObserver() {
+            dispatchRenderCount += 1;
+            latestDispatch = useGameSessionDispatch();
+            return null;
+        }
+
+        function MastersObserver() {
+            mastersRenderCount += 1;
+            latestMasters = useGameSessionMasters();
+            return null;
+        }
+
+        function SelectedObserver() {
+            selectedRenderCount += 1;
+            useSelectedCoordinate();
+            return null;
+        }
+
+        function CommandsObserver() {
+            commandsRenderCount += 1;
+            useGameSessionCommands();
+            return null;
+        }
+
+        function HistoryObserver() {
+            historyRenderCount += 1;
+            useGameSessionHistoryStatus();
+            return null;
+        }
+
+        render(
+            <GameSessionProvider initialSector={createTestSector()} initialSectorStatus={createTestStatus()}>
+                <DispatchObserver />
+                <MastersObserver />
+                <SelectedObserver />
+                <CommandsObserver />
+                <HistoryObserver />
+            </GameSessionProvider>
+        );
+
+        const initialDispatch = latestDispatch;
+        const initialMasters = latestMasters;
+
+        expect(dispatchRenderCount).toBe(1);
+        expect(mastersRenderCount).toBe(1);
+        expect(selectedRenderCount).toBe(1);
+        expect(commandsRenderCount).toBe(1);
+        expect(historyRenderCount).toBe(1);
+
+        // タイル選択：SelectedObserver のみ再レンダリングされる
+        act(() => {
+            latestDispatch?.selectTile({ x: 0, y: 0 });
+        });
+
+        expect(dispatchRenderCount).toBe(1);
+        expect(mastersRenderCount).toBe(1);
+        expect(selectedRenderCount).toBe(2);
+        expect(commandsRenderCount).toBe(1);
+        expect(historyRenderCount).toBe(1);
+
+        // コマンド追加：CommandsObserver と HistoryObserver のみ再レンダリングされる
+        act(() => {
+            latestDispatch?.addCommand(createTestCommand('cmd-1'));
+        });
+
+        expect(dispatchRenderCount).toBe(1);
+        expect(mastersRenderCount).toBe(1);
+        expect(selectedRenderCount).toBe(2);
+        expect(commandsRenderCount).toBe(2);
+        expect(historyRenderCount).toBe(2);
+        expect(latestDispatch).toBe(initialDispatch);
+        expect(latestMasters).toBe(initialMasters);
+    });
+
+    it('useGameSessionDispatch().saveCommands() が最新の commands を送信する', async () => {
+        const onSaveCommands = vi.fn<(commands: ReservationCommand[]) => Promise<void>>(() => Promise.resolve());
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onSaveCommands={onSaveCommands}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        const cmd = createTestCommand('cmd-ref');
+        act(() => {
+            result.current.dispatch.addCommand(cmd);
+        });
+        expect(result.current.history.isDirty).toBe(true);
+
+        await act(async () => {
+            await result.current.dispatch.saveCommands();
+        });
+
+        expect(onSaveCommands).toHaveBeenCalledWith([cmd]);
+        expect(result.current.history.isDirty).toBe(false);
     });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CLASSIC_COMMANDS, CLASSIC_DEFAULT_PERIOD_NO, CLASSIC_REALM_ID, CLASSIC_TERRAINS } from '@/realms/classic';
 import type { Coordinate, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import type { PeriodState } from '@/shared/period-types';
@@ -6,8 +6,23 @@ import type { CommandDefinition } from '../command-reservation/command-definitio
 import type { SectorSearchOption } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
-import { GameSessionStateContext, GameSessionActionsContext } from './context';
-import type { GameSessionProviderProps, GameSessionStateContextValue, GameSessionActionsContextValue } from './types';
+import {
+    GameSessionStateContext,
+    GameSessionActionsContext,
+    GameSessionMastersContext,
+    GameSessionSelectedCoordinateContext,
+    GameSessionCommandsContext,
+    GameSessionHistoryStatusContext,
+    GameSessionDispatchContext,
+} from './context';
+import type {
+    GameSessionProviderProps,
+    GameSessionStateContextValue,
+    GameSessionActionsContextValue,
+    GameSessionMasters,
+    GameSessionHistoryStatus,
+    GameSessionDispatch,
+} from './types';
 
 const DEFAULT_PERIOD_STATE: PeriodState = {
     realmId: CLASSIC_REALM_ID,
@@ -40,15 +55,76 @@ export function GameSessionProvider({
     const history = useReservationHistory(initialCommands);
     const { commands, markSaved } = history;
 
+    const commandsRef = useRef(commands);
+    const onSaveCommandsRef = useRef(onSaveCommands);
+
+    useEffect(() => {
+        commandsRef.current = commands;
+    }, [commands]);
+
+    useEffect(() => {
+        onSaveCommandsRef.current = onSaveCommands;
+    }, [onSaveCommands]);
+
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
     }, []);
 
     const saveCommands = useCallback(async () => {
-        const snapshot = commands;
-        await onSaveCommands?.(snapshot);
+        const snapshot = commandsRef.current;
+        await onSaveCommandsRef.current?.(snapshot);
         markSaved(snapshot);
-    }, [onSaveCommands, commands, markSaved]);
+    }, [markSaved]);
+
+    const mastersValue: GameSessionMasters = useMemo(
+        () => ({
+            sectorTerrain,
+            sectorStatus,
+            periodState,
+            sectorOptions,
+            commandDefinitions,
+            terrainDefinitions,
+        }),
+        [sectorTerrain, sectorStatus, periodState, sectorOptions, commandDefinitions, terrainDefinitions]
+    );
+
+    const historyStatusValue: GameSessionHistoryStatus = useMemo(
+        () => ({
+            canUndo: history.canUndo,
+            canRedo: history.canRedo,
+            isDirty: history.isDirty,
+        }),
+        [history.canUndo, history.canRedo, history.isDirty]
+    );
+
+    const dispatchValue: GameSessionDispatch = useMemo(
+        () => ({
+            selectTile,
+            addCommand: history.addCommand,
+            updateCommand: history.updateCommand,
+            deleteCommand: history.deleteCommand,
+            reorderCommands: history.reorderCommands,
+            reorderCommandsById: history.reorderCommandsById,
+            undo: history.undo,
+            redo: history.redo,
+            markSaved: history.markSaved,
+            saveCommands,
+            resetCommands: history.resetCommands,
+        }),
+        [
+            selectTile,
+            history.addCommand,
+            history.updateCommand,
+            history.deleteCommand,
+            history.reorderCommands,
+            history.reorderCommandsById,
+            history.undo,
+            history.redo,
+            history.markSaved,
+            saveCommands,
+            history.resetCommands,
+        ]
+    );
 
     const stateValue: GameSessionStateContextValue = useMemo(
         () => ({
@@ -75,42 +151,25 @@ export function GameSessionProvider({
 
     const actionsValue: GameSessionActionsContextValue = useMemo(
         () => ({
-            selectTile,
-            addCommand: history.addCommand,
-            updateCommand: history.updateCommand,
-            deleteCommand: history.deleteCommand,
-            reorderCommands: history.reorderCommands,
-            reorderCommandsById: history.reorderCommandsById,
-            undo: history.undo,
-            redo: history.redo,
-            canUndo: history.canUndo,
-            canRedo: history.canRedo,
-            isDirty: history.isDirty,
-            markSaved: history.markSaved,
-            saveCommands,
-            resetCommands: history.resetCommands,
+            ...dispatchValue,
+            ...historyStatusValue,
         }),
-        [
-            selectTile,
-            history.addCommand,
-            history.updateCommand,
-            history.deleteCommand,
-            history.reorderCommands,
-            history.reorderCommandsById,
-            history.undo,
-            history.redo,
-            history.canUndo,
-            history.canRedo,
-            history.isDirty,
-            history.markSaved,
-            saveCommands,
-            history.resetCommands,
-        ]
+        [dispatchValue, historyStatusValue]
     );
 
     return (
-        <GameSessionStateContext value={stateValue}>
-            <GameSessionActionsContext value={actionsValue}>{children}</GameSessionActionsContext>
-        </GameSessionStateContext>
+        <GameSessionMastersContext value={mastersValue}>
+            <GameSessionDispatchContext value={dispatchValue}>
+                <GameSessionSelectedCoordinateContext value={selectedCoordinate}>
+                    <GameSessionCommandsContext value={history.commands}>
+                        <GameSessionHistoryStatusContext value={historyStatusValue}>
+                            <GameSessionStateContext value={stateValue}>
+                                <GameSessionActionsContext value={actionsValue}>{children}</GameSessionActionsContext>
+                            </GameSessionStateContext>
+                        </GameSessionHistoryStatusContext>
+                    </GameSessionCommandsContext>
+                </GameSessionSelectedCoordinateContext>
+            </GameSessionDispatchContext>
+        </GameSessionMastersContext>
     );
 }

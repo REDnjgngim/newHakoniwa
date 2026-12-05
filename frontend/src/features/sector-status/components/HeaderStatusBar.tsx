@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { formatRemainingTime } from '@/shared/period-countdown';
 import { useSessionState } from '@/shared/use-session-state';
+import { PeriodCountdownBadge } from './PeriodCountdownBadge';
 import type { HeaderStatusBarProps } from '../types';
 
 // ============================================================================
@@ -20,16 +19,6 @@ function formatNumber(value: number): string {
 
 export function HeaderStatusBar({ status, periodState, className = '' }: HeaderStatusBarProps) {
     const [expanded, setExpanded] = useSessionState(SESSION_KEY, false);
-    const [nowMs, setNowMs] = useState(() => Date.now());
-
-    useEffect(() => {
-        const timerId = setInterval(() => {
-            setNowMs(Date.now());
-        }, 1000);
-        return () => clearInterval(timerId);
-    }, []);
-
-    const remainingTime = formatRemainingTime(periodState.nextTurnAt, nowMs);
     const toggle = () => setExpanded((prev) => !prev);
 
     return (
@@ -43,7 +32,8 @@ export function HeaderStatusBar({ status, periodState, className = '' }: HeaderS
                 <div className="flex w-full max-w-full items-start justify-between gap-1 sm:gap-2">
                     {/* 左側: Turn 表示（背景なし・文字だけ浮かせる。ヘッダー幅基準で拡縮） */}
                     <div className="shrink-0 px-0.5 py-1.5 text-[clamp(11px,3.4cqi,14px)] font-bold whitespace-nowrap text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9),0_0_2px_rgba(0,0,0,0.9)] sm:px-1.5">
-                        Turn {formatNumber(periodState.globalTurn)} ({remainingTime})
+                        Turn {formatNumber(periodState.globalTurn)} (
+                        <PeriodCountdownBadge nextTurnAt={periodState.nextTurnAt} />)
                     </div>
 
                     {/* 右側: 常時表示のステータスボックス（幅は常時表示のまま固定） */}
@@ -59,7 +49,7 @@ export function HeaderStatusBar({ status, periodState, className = '' }: HeaderS
                                 toggle();
                             }
                         }}
-                        className="flex min-w-0 shrink-0 cursor-pointer items-center justify-end gap-0.75 rounded-bl-lg bg-[rgba(10,25,45,0.82)] px-1 py-1.5 text-[clamp(9px,2.9cqi,12px)] whitespace-nowrap text-white backdrop-blur-sm select-none sm:gap-2.5 sm:px-2.5"
+                        className="flex min-w-0 shrink-0 cursor-pointer items-center justify-end gap-0.75 rounded-bl-lg bg-[rgba(10,25,45,0.82)] px-1 py-1.5 text-[clamp(9px,2.9cqi,12px)] whitespace-nowrap text-white select-none sm:gap-2.5 sm:px-2.5"
                     >
                         <span aria-hidden="true" className="shrink-0 px-0 text-white sm:px-0.5">
                             {expanded ? '▲' : '▼'}
@@ -77,13 +67,13 @@ export function HeaderStatusBar({ status, periodState, className = '' }: HeaderS
                     data-testid="header-status-detail"
                     aria-hidden={!expanded}
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute inset-x-0 top-full grid transition-all duration-300 ease-out ${
+                    className={`absolute inset-x-0 top-full grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
                         expanded ? 'grid-rows-[1fr] opacity-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'
                     }`}
                 >
                     <div className="overflow-hidden">
                         <div
-                            className={`rounded-bl-lg bg-[rgba(10,25,45,0.82)] px-2 py-1.5 text-[clamp(9px,2.9cqi,12px)] leading-relaxed text-white tabular-nums backdrop-blur-sm transition-transform duration-300 ease-out sm:px-3 ${expanded ? 'translate-y-0' : '-translate-y-2'}`}
+                            className={`rounded-bl-lg bg-[rgba(10,25,45,0.82)] px-2 py-1.5 text-[clamp(9px,2.9cqi,12px)] leading-relaxed text-white tabular-nums transition-transform duration-300 ease-out sm:px-3 ${expanded ? 'translate-y-0' : '-translate-y-2'}`}
                         >
                             {/* 1行目=項目・2行目=値の横並び2行テーブル */}
                             <table className="w-full border-collapse whitespace-nowrap">

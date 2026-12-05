@@ -1,13 +1,14 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
-import type { SectorData } from '@/shared/terrain-types';
+import type { SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import { TerrainIcon } from './TerrainIcon';
 import { resolveTargetSectorLine, resolveStackCount } from '../command-list-item-view';
 
 export type CommandListItemProps = {
     command: ReservationCommand;
     terrain?: SectorData;
+    terrainDefinitions?: readonly TerrainDefinition[];
     /** 表示番号（= index+1）。内部に order は持たないため描画時に渡す */
     displayOrder: number;
     isExpanded: boolean;
@@ -24,6 +25,7 @@ export type CommandListItemProps = {
 export const CommandListItem = memo(function CommandListItem({
     command,
     terrain,
+    terrainDefinitions,
     displayOrder,
     isExpanded,
     renderDetail,
@@ -33,6 +35,23 @@ export const CommandListItem = memo(function CommandListItem({
     onStackClick,
     dragHandleProps,
 }: CommandListItemProps) {
+    const [prevExpanded, setPrevExpanded] = useState(isExpanded);
+    const [isClosing, setIsClosing] = useState(false);
+
+    if (isExpanded !== prevExpanded) {
+        setPrevExpanded(isExpanded);
+        setIsClosing(!isExpanded);
+    }
+
+    useEffect(() => {
+        if (!isClosing) return;
+        const timerId = window.setTimeout(() => {
+            setIsClosing(false);
+        }, 220);
+        return () => window.clearTimeout(timerId);
+    }, [isClosing]);
+
+    const shouldRenderDetail = isExpanded || isClosing;
     const isFast = command.commandType === 'fast';
     const orderFormatted = String(displayOrder).padStart(2, '0');
 
@@ -131,6 +150,7 @@ export const CommandListItem = memo(function CommandListItem({
                                 <TerrainIcon
                                     coordinate={command.coordinate}
                                     terrain={terrain}
+                                    terrainDefinitions={terrainDefinitions}
                                     size={isThreeLines ? 16 : 20}
                                 />
 
@@ -182,9 +202,21 @@ export const CommandListItem = memo(function CommandListItem({
                         className={`grid min-w-0 text-left transition-[grid-template-rows,opacity] duration-200 ease-out ${
                             isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                         }`}
+                        onTransitionEnd={(e) => {
+                            if (
+                                !isExpanded &&
+                                isClosing &&
+                                e.target === e.currentTarget &&
+                                e.propertyName === 'grid-template-rows'
+                            ) {
+                                setIsClosing(false);
+                            }
+                        }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="min-w-0 overflow-hidden">{renderDetail?.(command)}</div>
+                        <div className="min-w-0 overflow-hidden">
+                            {shouldRenderDetail ? renderDetail?.(command) : null}
+                        </div>
                     </div>
                 </div>
 

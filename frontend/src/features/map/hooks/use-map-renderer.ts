@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Coordinate, SectorData } from '@/shared/terrain-types';
-import { applyCanvasRenderOptions, calcTileRenderSize } from '../engine/canvas';
+import { applyCanvasRenderOptions, calcTileRenderSize, getClampedDpr } from '../engine/canvas';
 import { tileToPixel } from '../engine/geometry';
-import { drawBoundaryLine } from '../render/boundary-line';
-import { drawCoordLabels } from '../render/coord-labels';
 import { drawCornerCursor, getPulseScale } from '../render/corner-cursor';
 import { calcHoverFadeAlpha, drawHoverGuideLines } from '../render/hover-grid';
+import {
+    createStaticOverlayCache,
+    getStaticOverlayCanvas,
+    type StaticOverlayCache,
+} from '../render/static-overlay-cache';
 import { buildTerrainCache } from '../engine/terrain-cache';
 import type { HoverState, ResolvedMapSettings, TerrainCache, ViewState } from '../engine/types';
 import { useTerrainImages } from './use-terrain-images';
@@ -52,6 +55,7 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
     const { renderOptions, tileSize: baseTileSize } = settings.view;
 
     const cacheRef = useRef<TerrainCache | null>(null);
+    const staticOverlayCacheRef = useRef<StaticOverlayCache | null>(null);
     const renderRef = useRef<() => void>(() => {});
     const [imageVersion, setImageVersion] = useState(0);
     const images = useTerrainImages(settings.images, () => {
@@ -119,8 +123,23 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
             baseTileSize
         );
 
-        // 12×12 グリッドの外枠を囲む境界ライン（グロー付き実線・パン/ズーム追従）
-        drawBoundaryLine(ctx, viewRef.current, mapWidth, mapHeight, baseTileSize, settings.boundaryLine);
+        // 静的オーバーレイ（境界線＋座標ラベル）はオフスクリーンキャッシュを drawImage 1回で転送する
+        if (!staticOverlayCacheRef.current) {
+            staticOverlayCacheRef.current = createStaticOverlayCache();
+        }
+        const staticCanvas = getStaticOverlayCanvas(staticOverlayCacheRef.current, {
+            view: viewRef.current,
+            width,
+            height,
+            dpr: getClampedDpr(),
+            mapWidth,
+            mapHeight,
+            baseTileSize,
+            selectedTile: selectedTileRef.current,
+            boundaryLine: settings.boundaryLine,
+            label: settings.label,
+        });
+        ctx.drawImage(staticCanvas, 0, 0, width, height);
 
         // 選択カーソル（2秒周期のパルス付き角ブラケット）
         if (selectedTileRef.current) {
@@ -133,18 +152,6 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
             const scale = getPulseScale(elapsed, settings.cornerCursor);
             drawCornerCursor(ctx, px - tileSize / 2, py - tileSize / 2, renderSize, scale, settings.cornerCursor);
         }
-
-        drawCoordLabels(
-            ctx,
-            viewRef.current,
-            width,
-            height,
-            mapWidth,
-            mapHeight,
-            baseTileSize,
-            selectedTileRef.current,
-            settings.label
-        );
     }, [
         overlayCanvasRef,
         sizeRef,

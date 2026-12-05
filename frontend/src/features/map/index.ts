@@ -59,7 +59,13 @@ export {
     tileToPixel,
     zoomAroundPoint,
 } from './engine/geometry';
-export { applyCanvasRenderOptions, calcTileRenderSize, setupCanvasForDpr } from './engine/canvas';
+export {
+    applyCanvasRenderOptions,
+    calcTileRenderSize,
+    getClampedDpr,
+    MAX_CANVAS_DPR,
+    setupCanvasForDpr,
+} from './engine/canvas';
 
 // 描画
 export { drawBoundaryLine } from './render/boundary-line';
@@ -89,6 +95,7 @@ export { useMapRenderer } from './hooks/use-map-renderer';
 export { useMapAnimations } from './hooks/use-map-animations';
 export { useTileSelection } from './hooks/use-tile-selection';
 export { useTerrainBubble } from './hooks/use-terrain-bubble';
+export { useThrottledRender } from './hooks/use-throttled-render';
 export type { PointerPanZoomSettings } from './hooks/use-pointer-pan-zoom';
 export type { WheelZoomSettings } from './hooks/use-wheel-zoom';
 export type { ElementSize, ElementSizeLimits } from './hooks/use-element-size';
