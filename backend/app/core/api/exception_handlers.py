@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -5,6 +7,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.api.schemas import ErrorDetailSchema, ErrorResponseSchema
 from app.core.errors import DomainValidationError, NotFoundError
+
+logger = logging.getLogger(__name__)
 
 _HTTP_STATUS_CODES: dict[int, str] = {
     400: "BAD_REQUEST",
@@ -39,13 +43,15 @@ def _error_response(
 
 
 def _handle_not_found_error(_request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, NotFoundError)
+    if not isinstance(exc, NotFoundError):
+        raise exc
     message = str(exc) or "リソースが見つかりません"
     return _error_response(status_code=404, code="NOT_FOUND", message=message)
 
 
 def _handle_domain_validation_error(_request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, DomainValidationError)
+    if not isinstance(exc, DomainValidationError):
+        raise exc
     details: dict[str, object] | None = {"index": exc.index} if exc.index is not None else None
     return _error_response(
         status_code=422,
@@ -56,7 +62,8 @@ def _handle_domain_validation_error(_request: Request, exc: Exception) -> JSONRe
 
 
 def _handle_request_validation_error(_request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, RequestValidationError)
+    if not isinstance(exc, RequestValidationError):
+        raise exc
     # ctx 等に JSON シリアライズ不可な例外インスタンスが含まれ得るため必要項目のみ抽出する
     errors: list[dict[str, object]] = [
         {
@@ -75,7 +82,8 @@ def _handle_request_validation_error(_request: Request, exc: Exception) -> JSONR
 
 
 def _handle_http_exception(_request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, StarletteHTTPException)
+    if not isinstance(exc, StarletteHTTPException):
+        raise exc
     code = _HTTP_STATUS_CODES.get(exc.status_code, f"HTTP_{exc.status_code}")
     detail = exc.detail
     message = detail if isinstance(detail, str) and detail else "HTTPエラーが発生しました"
@@ -94,9 +102,24 @@ def _handle_http_exception(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _handle_unexpected_exception(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception(
+        "予期しないエラーが発生しました: %s %s",
+        request.method,
+        request.url.path,
+        exc_info=exc,
+    )
+    return _error_response(
+        status_code=500,
+        code="INTERNAL_SERVER_ERROR",
+        message="内部エラーが発生しました",
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """例外を統一エラーレスポンスへ変換するハンドラーを登録する。"""
     app.add_exception_handler(NotFoundError, _handle_not_found_error)
     app.add_exception_handler(DomainValidationError, _handle_domain_validation_error)
     app.add_exception_handler(RequestValidationError, _handle_request_validation_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+    app.add_exception_handler(Exception, _handle_unexpected_exception)

@@ -1,3 +1,6 @@
+import logging
+
+import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, field_validator
@@ -17,7 +20,7 @@ class _SamplePayload(BaseModel):
         return value
 
 
-def _create_test_client() -> TestClient:
+def _create_test_client(raise_server_exceptions: bool = True) -> TestClient:
     test_app = FastAPI()
     register_exception_handlers(test_app)
 
@@ -53,7 +56,11 @@ def _create_test_client() -> TestClient:
     def _http_custom_status() -> None:
         raise HTTPException(status_code=418, detail="teapot")
 
-    return TestClient(test_app)
+    @test_app.get("/unexpected-error")
+    def _unexpected_error() -> None:
+        raise RuntimeError("boom")
+
+    return TestClient(test_app, raise_server_exceptions=raise_server_exceptions)
 
 
 def test_not_found_error_response() -> None:
@@ -152,3 +159,24 @@ def test_http_exception_response() -> None:
     method_not_allowed = client.post("/not-found")
     assert method_not_allowed.status_code == 405
     assert method_not_allowed.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+
+
+def test_unexpected_exception_response(caplog: pytest.LogCaptureFixture) -> None:
+    client = _create_test_client(raise_server_exceptions=False)
+
+    with caplog.at_level(logging.ERROR):
+        res = client.get("/unexpected-error")
+
+    assert res.status_code == 500
+    assert res.json() == {
+        "error": {
+            "code": "INTERNAL_SERVER_ERROR",
+            "message": "内部エラーが発生しました",
+        }
+    }
+    assert any(
+        record.levelno == logging.ERROR
+        and "予期しないエラーが発生しました" in record.message
+        and record.exc_info is not None
+        for record in caplog.records
+    )
