@@ -2,12 +2,16 @@ from sqlalchemy.orm import Session
 
 from app.realms.classic.reservations import service
 from app.realms.classic.reservations.schemas import CoordinateSchema, ReservationCommandInput
+from app.realms.classic.sectors.models import ClassicSector
 
 
 def test_replace_commands_flushes_without_committing_and_can_be_rolled_back(
     seeded_db: Session,
 ) -> None:
     """replace_commands 単体は commit せず rollback で取り消せることを確認する。"""
+    sector = seeded_db.get(ClassicSector, 1)
+    assert sector is not None
+
     initial_commands = [
         ReservationCommandInput(
             id="initial-cmd",
@@ -16,7 +20,7 @@ def test_replace_commands_flushes_without_committing_and_can_be_rolled_back(
             estimated_funds_delta=-100,
         )
     ]
-    service.replace_commands(seeded_db, sector_id=1, commands=initial_commands)
+    service.replace_commands(seeded_db, sector, commands=initial_commands)
     seeded_db.commit()
 
     updated_commands = [
@@ -28,7 +32,7 @@ def test_replace_commands_flushes_without_committing_and_can_be_rolled_back(
             estimated_funds_delta=-100,
         )
     ]
-    saved = service.replace_commands(seeded_db, sector_id=1, commands=updated_commands)
+    saved = service.replace_commands(seeded_db, sector, commands=updated_commands)
     assert [cmd.id for cmd in saved] == ["uncommitted-cmd"]
     assert [cmd.id for cmd in service.list_reservation_commands(seeded_db, 1)] == [
         "uncommitted-cmd"

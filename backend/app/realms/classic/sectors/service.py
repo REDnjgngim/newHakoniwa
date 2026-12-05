@@ -4,7 +4,7 @@ from app.core.errors import NotFoundError
 from app.realms.classic.masters.cache import get_masters_snapshot
 from app.realms.classic.reservations.service import list_reservation_commands
 from app.realms.classic.sectors import terrain_store
-from app.realms.classic.sectors.queries import get_sector_or_raise
+from app.realms.classic.sectors.models import ClassicSector
 from app.realms.classic.sectors.schemas import (
     LayerSchema,
     SectorMapResponse,
@@ -14,10 +14,9 @@ from app.realms.classic.sectors.schemas import (
 )
 
 
-def get_sector_overview(db: Session, sector_id: int) -> SectorOverviewResponse:
+def get_sector_overview(db: Session, sector: ClassicSector) -> SectorOverviewResponse:
     """セクターのステータスと予約コマンド一覧を取得する。"""
-    sector = get_sector_or_raise(db, sector_id)
-    commands = list_reservation_commands(db, sector_id)
+    commands = list_reservation_commands(db, sector.sector_id)
 
     return SectorOverviewResponse(
         sector_id=sector.sector_id,
@@ -26,11 +25,9 @@ def get_sector_overview(db: Session, sector_id: int) -> SectorOverviewResponse:
     )
 
 
-def get_sector_map(db: Session, sector_id: int) -> SectorMapResponse:
+def get_sector_map(db: Session, sector: ClassicSector) -> SectorMapResponse:
     """セクターのマップ本体を取得する。"""
-    sector = get_sector_or_raise(db, sector_id)
-
-    raw_terrain = terrain_store.load_terrain(db, sector_id)
+    raw_terrain = terrain_store.load_terrain(db, sector.sector_id)
     if raw_terrain is None:
         raise NotFoundError("指定されたセクターの地形データが見つかりません")
 

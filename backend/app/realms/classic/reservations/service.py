@@ -14,7 +14,7 @@ from app.realms.classic.reservations.schemas import (
     ReservationCommandSchema,
 )
 from app.realms.classic.reservations.validation import validate_commands
-from app.realms.classic.sectors.queries import get_sector_or_raise
+from app.realms.classic.sectors.models import ClassicSector
 
 
 def _to_reservation_schema(
@@ -58,11 +58,10 @@ def list_reservation_commands(db: Session, sector_id: int) -> list[ReservationCo
 
 def replace_commands(
     db: Session,
-    sector_id: int,
+    sector: ClassicSector,
     commands: Sequence[ReservationCommandInput],
 ) -> list[ReservationCommandSchema]:
     """セクターの予約コマンドを検証し、順序を保持して一括入れ替え保存する。"""
-    sector = get_sector_or_raise(db, sector_id)
     snapshot = get_masters_snapshot(db)
 
     issue = validate_commands(
@@ -80,14 +79,16 @@ def replace_commands(
         )
 
     db.execute(
-        delete(ClassicCommandReservation).where(ClassicCommandReservation.sector_id == sector_id)
+        delete(ClassicCommandReservation).where(
+            ClassicCommandReservation.sector_id == sector.sector_id
+        )
     )
     db.flush()
 
     saved_rows: list[ClassicCommandReservation] = []
     for index, command in enumerate(commands):
         row = ClassicCommandReservation(
-            sector_id=sector_id,
+            sector_id=sector.sector_id,
             position=index,
             command_uid=command.id,
             command_code=command.command_code,

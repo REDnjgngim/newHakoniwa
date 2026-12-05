@@ -4,16 +4,16 @@ from fastapi import Depends
 
 from app.core.api.dependencies import DbSession
 from app.realms.classic.config import CLASSIC_REALM_ID
-from app.realms.classic.sectors.queries import ensure_sector_in_realm
+from app.realms.classic.sectors.models import ClassicSector
+from app.realms.classic.sectors.queries import get_sector_in_realm_or_raise
 
 
-def get_classic_accessible_sector_id(
+def get_classic_accessible_sector(
     sector_id: int,
     db: DbSession,
-) -> int:
-    """セクターが対象 realm に属することを検証し、アクセス可能なセクター ID を返す。"""
-    ensure_sector_in_realm(db, CLASSIC_REALM_ID, sector_id)
-    return sector_id
+) -> ClassicSector:
+    """セクターが対象 realm に属することを検証し、アクセス可能なセクターを返す。"""
+    return get_sector_in_realm_or_raise(db, CLASSIC_REALM_ID, sector_id)
 
 
-ClassicAccessibleSectorId = Annotated[int, Depends(get_classic_accessible_sector_id)]
+ClassicAccessibleSector = Annotated[ClassicSector, Depends(get_classic_accessible_sector)]

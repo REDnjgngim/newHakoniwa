@@ -18,7 +18,9 @@ class ClassicSector(Base):
     map_width: Mapped[int] = mapped_column(Integer, nullable=False)
     map_height: Mapped[int] = mapped_column(Integer, nullable=False)
     is_torus: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    terrain_grid: Mapped[list[list[dict[str, object]]]] = mapped_column(JSON, nullable=False)
+    terrain_grid: Mapped[list[list[dict[str, object]]]] = mapped_column(
+        JSON, nullable=False, deferred=True
+    )
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
     population: Mapped[int] = mapped_column(Integer, nullable=False)
