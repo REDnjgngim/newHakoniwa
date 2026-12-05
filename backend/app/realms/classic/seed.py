@@ -1,180 +1,121 @@
-import json
+import logging
 from datetime import datetime
 from pathlib import Path
-from typing import TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.api.schemas import CamelModel
 from app.core.db.session import get_session_factory
-from app.realms.classic.masters import (
+from app.realms.classic.masters.definitions import (
     COMMAND_MASTERS,
     LAYER_MASTERS,
     TERRAIN_MASTERS,
 )
-from app.realms.classic.models import (
-    ClassicCommandMaster,
-    ClassicLayerMaster,
-    ClassicPeriod,
-    ClassicSector,
-    ClassicTerrainMaster,
-)
+from app.realms.classic.masters.seed import upsert_masters
+from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.sectors.models import ClassicSector
+from app.realms.classic.sectors.schemas import SectorStatusSchema
 
 DEV_SECTOR_JSON_PATH = Path(__file__).resolve().parent / "seed_data" / "dev_sector.json"
 
-
-class _PeriodSeedData(TypedDict):
-    realmId: int
-    periodNo: int
-    globalTurn: int
-    nextTurnAt: str
+logger = logging.getLogger(__name__)
 
 
-class _SectorStatusSeedData(TypedDict):
-    name: str
-    rank: int
-    population: int
-    funds: int
-    food: int
-    area: int
-    farm: int
-    factory: int
-    mine: int
-    unemployed: int
+class _PeriodSeedData(CamelModel):
+    realm_id: int
+    period_no: int
+    global_turn: int
+    next_turn_at: datetime
 
 
-class _SectorSeedData(TypedDict):
-    sectorId: int
-    mapWidth: int
-    mapHeight: int
-    isTorus: bool
-    status: _SectorStatusSeedData
-    terrainGrid: list[list[dict[str, object]]]
+class _SectorSeedData(CamelModel):
+    sector_id: int
+    map_width: int
+    map_height: int
+    is_torus: bool
+    status: SectorStatusSchema
+    terrain_grid: list[list[dict[str, object]]]
 
 
-class _DevSeedPayload(TypedDict):
+class DevSeedPayload(CamelModel):
+    """開発用シード JSON の検証スキーマ。"""
+
     period: _PeriodSeedData
     sector: _SectorSeedData
 
 
-def _upsert_masters(db: Session) -> None:
-    """地形・レイヤー・コマンドマスタを冪等に投入・更新する。"""
-    for terrain in TERRAIN_MASTERS:
-        existing_terrain = db.get(ClassicTerrainMaster, terrain["terrain_type"])
-        if existing_terrain is None:
-            db.add(
-                ClassicTerrainMaster(
-                    terrain_type=terrain["terrain_type"],
-                    name=terrain["name"],
-                )
-            )
-        else:
-            existing_terrain.name = terrain["name"]
-
-    for layer in LAYER_MASTERS:
-        existing_layer = db.get(ClassicLayerMaster, layer["layer_id"])
-        if existing_layer is None:
-            db.add(
-                ClassicLayerMaster(
-                    layer_id=layer["layer_id"],
-                    name=layer["name"],
-                    category=layer["category"],
-                    display_order=layer["display_order"],
-                )
-            )
-        else:
-            existing_layer.name = layer["name"]
-            existing_layer.category = layer["category"]
-            existing_layer.display_order = layer["display_order"]
-
-    for command in COMMAND_MASTERS:
-        existing_command = db.get(ClassicCommandMaster, command["command_code"])
-        if existing_command is None:
-            db.add(
-                ClassicCommandMaster(
-                    command_code=command["command_code"],
-                    name=command["name"],
-                    command_type=command["command_type"],
-                    has_coordinate=command["has_coordinate"],
-                )
-            )
-        else:
-            existing_command.name = command["name"]
-            existing_command.command_type = command["command_type"]
-            existing_command.has_coordinate = command["has_coordinate"]
-
-
 def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
     """クラシック箱庭のマスタと開発用初期データを冪等にシードする。"""
-    _upsert_masters(db)
-    print(
-        f"マスタを同期しました（地形:{len(TERRAIN_MASTERS)}件, "
-        f"レイヤー:{len(LAYER_MASTERS)}件, コマンド:{len(COMMAND_MASTERS)}件）。"
+    upsert_masters(db)
+    logger.info(
+        "マスタを同期しました（地形:%d件, レイヤー:%d件, コマンド:%d件）。",
+        len(TERRAIN_MASTERS),
+        len(LAYER_MASTERS),
+        len(COMMAND_MASTERS),
     )
 
-    raw_payload: _DevSeedPayload = json.loads(seed_path.read_text(encoding="utf-8"))
-    period_data = raw_payload["period"]
-    sector_data = raw_payload["sector"]
+    payload = DevSeedPayload.model_validate_json(seed_path.read_text(encoding="utf-8"))
+    period_data = payload.period
+    sector_data = payload.sector
 
     period = db.scalar(
         select(ClassicPeriod).where(
-            ClassicPeriod.realm_id == period_data["realmId"],
-            ClassicPeriod.period_no == period_data["periodNo"],
+            ClassicPeriod.realm_id == period_data.realm_id,
+            ClassicPeriod.period_no == period_data.period_no,
         )
     )
     if period is None:
         period = ClassicPeriod(
-            realm_id=period_data["realmId"],
-            period_no=period_data["periodNo"],
-            global_turn=period_data["globalTurn"],
-            next_turn_at=datetime.fromisoformat(period_data["nextTurnAt"]),
+            realm_id=period_data.realm_id,
+            period_no=period_data.period_no,
+            global_turn=period_data.global_turn,
+            next_turn_at=period_data.next_turn_at,
         )
         db.add(period)
         db.flush()
-        print(
-            f"開催データを作成しました"
-            f"（realm_id={period.realm_id}, period_no={period.period_no}）。"
+        logger.info(
+            "開催データを作成しました（realm_id=%d, period_no=%d）。",
+            period.realm_id,
+            period.period_no,
         )
     else:
-        print(
-            f"開催データは既に存在するためスキップしました"
-            f"（realm_id={period.realm_id}, period_no={period.period_no}）。"
+        logger.info(
+            "開催データは既に存在するためスキップしました（realm_id=%d, period_no=%d）。",
+            period.realm_id,
+            period.period_no,
         )
 
-    existing_sector = db.get(ClassicSector, sector_data["sectorId"])
+    existing_sector = db.get(ClassicSector, sector_data.sector_id)
     if existing_sector is None:
-        status = sector_data["status"]
         sector = ClassicSector(
-            sector_id=sector_data["sectorId"],
+            sector_id=sector_data.sector_id,
             period_id=period.period_id,
-            map_width=sector_data["mapWidth"],
-            map_height=sector_data["mapHeight"],
-            is_torus=sector_data["isTorus"],
-            terrain_grid=sector_data["terrainGrid"],
-            name=status["name"],
-            rank=status["rank"],
-            population=status["population"],
-            funds=status["funds"],
-            food=status["food"],
-            area=status["area"],
-            farm=status["farm"],
-            factory=status["factory"],
-            mine=status["mine"],
-            unemployed=status["unemployed"],
+            map_width=sector_data.map_width,
+            map_height=sector_data.map_height,
+            is_torus=sector_data.is_torus,
+            terrain_grid=sector_data.terrain_grid,
+            **sector_data.status.model_dump(),
         )
         db.add(sector)
-        print(f"開発用セクターを作成しました（sector_id={sector.sector_id}, name={sector.name}）。")
+        logger.info(
+            "開発用セクターを作成しました（sector_id=%d, name=%s）。",
+            sector.sector_id,
+            sector.name,
+        )
     else:
-        print(
-            f"開発用セクターは既に存在するためスキップしました"
-            f"（sector_id={existing_sector.sector_id}, name={existing_sector.name}）。"
+        logger.info(
+            "開発用セクターは既に存在するためスキップしました（sector_id=%d, name=%s）。",
+            existing_sector.sector_id,
+            existing_sector.name,
         )
 
     db.commit()
-    print("クラシック箱庭のシード処理が完了しました。")
+    logger.info("クラシック箱庭のシード処理が完了しました。")
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     session_factory = get_session_factory()
     with session_factory() as session:
         seed_classic(session)

@@ -1,12 +1,12 @@
-export { GameSessionContext } from './context';
 export { GameSessionProvider } from './GameSessionProvider';
-export { useGameSession, useGameSessionState, useGameSessionActions } from './use-game-session';
-export type { GameSessionState, GameSessionActions, GameSessionContextValue, GameSessionProviderProps } from './types';
-export { fetchPeriodState, fetchSectorOverview, fetchSectorMap, saveSectorCommands } from './api/sector-api';
+export { GameSessionStateContext, GameSessionActionsContext } from './context';
+export { useGameSessionState, useGameSessionActions } from './use-game-session';
+export { mockDataSource } from './mock-data-source';
+export { apiDataSource, createApiDataSource, type ApiDataSourceOptions } from './api-data-source';
 export type {
-    PeriodStateResponse,
-    SectorStatusApi,
-    SectorOverviewResponse,
-    SectorMapResponse,
-    SaveCommandsResponse,
-} from './api/sector-api-types';
+    GameSessionState,
+    GameSessionActions,
+    GameSessionProviderProps,
+    InitialSession,
+    SessionDataSource,
+} from './types';

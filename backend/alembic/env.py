@@ -2,10 +2,12 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
-import app.realms.classic.models  # noqa: F401
 from alembic import context
 from app.core.config import get_settings
 from app.core.db.base import Base
+from app.realms.registry import register_all_realm_models
+
+register_all_realm_models()
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

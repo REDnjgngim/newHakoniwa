@@ -5,5 +5,5 @@ if git diff --cached --name-only | grep -q '^frontend/'; then
 fi
 
 if git diff --cached --name-only | grep -q '^backend/.*\.py$'; then
-  (cd backend && npx lint-staged && uv run pyright)
+  (cd backend && npx lint-staged && uv run pyright && uv run pytest)
 fi

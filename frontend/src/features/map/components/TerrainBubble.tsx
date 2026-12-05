@@ -1,7 +1,7 @@
 import { TerrainSummary } from '@/shared';
 import type { TerrainBubbleProps } from '../engine/types';
 
-export function TerrainBubble({ coord, terrain, islandName, anchorPosition, visible }: TerrainBubbleProps) {
+export function TerrainBubble({ coord, terrain, sectorName, anchorPosition, visible }: TerrainBubbleProps) {
     return (
         <div
             style={{
@@ -13,7 +13,7 @@ export function TerrainBubble({ coord, terrain, islandName, anchorPosition, visi
                 visible ? 'opacity-100' : 'opacity-0'
             }`}
         >
-            <TerrainSummary size="sm" coord={coord} terrain={terrain} islandName={islandName} />
+            <TerrainSummary size="sm" coord={coord} terrain={terrain} sectorName={sectorName} />
         </div>
     );
 }

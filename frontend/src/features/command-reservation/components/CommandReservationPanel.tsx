@@ -1,4 +1,5 @@
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback } from 'react';
+import { ApiError } from '@/shared/api-client';
 import type { ReservationCommand, TabType } from '../types';
 import { useGameSessionState, useGameSessionActions } from '../../game-session';
 import { BottomSheetContainer } from './BottomSheetContainer';
@@ -6,24 +7,13 @@ import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
 import { PanelFooter } from './PanelFooter';
 import { ToastNotification } from './ToastNotification';
-import { mockIslands } from '../mocks/command-reservation';
 
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
 };
 
-export type CommandReservationPanelViewProps = {
-    commands: ReservationCommand[];
-    terrain?: unknown;
-    expandedIds: Set<string>;
-    focusedId: string | null;
-    islandOptions?: unknown[];
-    renderDetail?: (command: ReservationCommand) => ReactNode;
-    handlers?: unknown;
-};
-
 export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
-    const { commands, sectorTerrain } = useGameSessionState();
+    const { commands, sectorTerrain, sectorOptions } = useGameSessionState();
     const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, canUndo, canRedo, saveCommands } =
         useGameSessionActions();
     // タブ選択状態（デフォルト「予約」）
@@ -79,8 +69,18 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
             await saveCommands();
             setToastMessage('予約を登録しました');
             setIsToastVisible(true);
-        } catch {
-            // エラーUI
+        } catch (error) {
+            if (error instanceof ApiError) {
+                console.error('予約コマンドの保存に失敗しました:', {
+                    status: error.status,
+                    code: error.code,
+                    message: error.message,
+                    index: error.index,
+                    details: error.details,
+                });
+            } else {
+                console.error('予約コマンドの保存中に予期しないエラーが発生しました:', error);
+            }
         }
     }, [saveCommands]);
 
@@ -108,7 +108,7 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         onSelectCommand={handleSelectCommand}
                         onUpdateCommand={updateCommand}
                         onDeleteCommand={deleteCommand}
-                        islandOptions={mockIslands.map((i) => ({ value: i.name, label: i.name }))}
+                        sectorOptions={sectorOptions}
                         onReorderCommands={reorderCommandsById}
                     />
                     <PanelFooter

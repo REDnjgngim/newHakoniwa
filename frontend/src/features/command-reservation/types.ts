@@ -14,6 +14,11 @@ export type ReservationCommand = {
     params?: Record<string, string | number | boolean>;
 };
 
+export type SectorSearchOption = {
+    value: string;
+    label: string;
+};
+
 export type TabType = 'reservation' | 'log' | 'message';
 
 export type BottomSheetSnap = 'hidden' | 'collapsed' | 'half' | 'expanded' | 'full';

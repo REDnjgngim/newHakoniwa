@@ -3,8 +3,6 @@ export type Coordinate = {
     y: number;
 };
 
-export type TileCoord = Coordinate;
-
 export type TerrainType = string;
 
 export type TerrainDefinition = {
@@ -63,6 +61,3 @@ export type SectorData = {
     /** このセクター（マップ）で有効なレイヤー一覧 */
     layers?: LayerDefinition[];
 };
-
-// 後方互換用エイリアス（既存コード・テストが SectorTerrainData を参照し続けるため）
-export type SectorTerrainData = SectorData;

@@ -1,13 +1,16 @@
-import { HeaderStatusBar } from './features/island-status';
+import { useMemo } from 'react';
+import { HeaderStatusBar } from './features/sector-status';
 import { HexMapPreview } from './features/map';
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
-import { useGameSession } from './features/game-session';
-import { getClassicTerrain } from './rules/classic';
+import { useGameSessionActions, useGameSessionState } from './features/game-session';
+import { createTerrainResolver } from './realms/classic';
 
 export function App() {
-    const { sectorTerrain, islandStatus, periodState, selectedCoordinate, selectTile } = useGameSession();
+    const { sectorTerrain, sectorStatus, periodState, selectedCoordinate, terrainDefinitions } = useGameSessionState();
+    const { selectTile } = useGameSessionActions();
+    const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
         <InspectorFrame>
@@ -20,20 +23,20 @@ export function App() {
                     className="relative h-full min-w-0 flex-1 md:flex md:h-auto md:min-h-0 md:items-stretch md:justify-center md:bg-transparent"
                 >
                     <div className="relative size-full md:overflow-hidden md:rounded-xl md:border md:border-sky-300/30 md:shadow-[0_0_40px_rgba(56,189,248,0.25),inset_0_0_60px_rgba(8,145,178,0.15)]">
-                        {/* 島ステータスバー: マップパネル内オーバーレイ */}
+                        {/* セクターステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
-                                <HeaderStatusBar status={islandStatus} periodState={periodState} />
+                                <HeaderStatusBar status={sectorStatus} periodState={periodState} />
                             </div>
                         </div>
                         <HexMapPreview
                             sector={sectorTerrain}
                             selectedCoord={selectedCoordinate}
-                            resolveTerrain={getClassicTerrain}
+                            resolveTerrain={resolveTerrain}
                             onSelect={(selection) => selectTile(selection ? selection.coord : null)}
-                            islandName={islandStatus.name}
+                            sectorName={sectorStatus.name}
                         />
-                        <CommandInputPopupContainer resolveTerrain={getClassicTerrain} />
+                        <CommandInputPopupContainer resolveTerrain={resolveTerrain} />
                     </div>
                 </Inspector>
 

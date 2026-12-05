@@ -5,7 +5,7 @@ describe('CommandInputPopup', () => {
     const baseProps = {
         coord: { x: 2, y: 3 },
         terrain: { name: '平地' },
-        islandName: 'テスト島',
+        sectorName: 'テスト島',
         onClose: vi.fn(),
         onSelectCommand: vi.fn(),
     };

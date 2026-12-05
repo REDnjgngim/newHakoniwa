@@ -1,14 +1,6 @@
 import { use } from 'react';
-import { GameSessionContext, GameSessionStateContext, GameSessionActionsContext } from './context';
-import type { GameSessionContextValue, GameSessionStateContextValue, GameSessionActionsContextValue } from './types';
-
-export function useGameSession(): GameSessionContextValue {
-    const context = use(GameSessionContext);
-    if (!context) {
-        throw new Error('useGameSession は GameSessionProvider の内側で使用してください');
-    }
-    return context;
-}
+import { GameSessionStateContext, GameSessionActionsContext } from './context';
+import type { GameSessionStateContextValue, GameSessionActionsContextValue } from './types';
 
 export function useGameSessionState(): GameSessionStateContextValue {
     const context = use(GameSessionStateContext);

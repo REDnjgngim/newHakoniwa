@@ -8,8 +8,8 @@ export function resolveDetailLine(command: ReservationCommand): string | null {
     return command.summaryText?.trim() ? command.summaryText : null;
 }
 
-export function resolveTargetIslandLine(command: ReservationCommand): string | null {
-    const value = command.params?.targetIsland;
+export function resolveTargetSectorLine(command: ReservationCommand): string | null {
+    const value = command.params?.targetSector;
     return typeof value === 'string' && value.trim() ? value : null;
 }
 
@@ -19,7 +19,7 @@ export function resolveStackCount(command: ReservationCommand): number | undefin
 }
 
 export function isThreeLines(command: ReservationCommand): boolean {
-    return resolveTargetIslandLine(command) !== null;
+    return resolveTargetSectorLine(command) !== null;
 }
 
 export function formatOrder(displayOrder: number): string {

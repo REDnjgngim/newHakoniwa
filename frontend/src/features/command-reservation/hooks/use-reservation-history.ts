@@ -15,7 +15,7 @@ export type UseReservationHistoryReturn = {
     canUndo: boolean;
     canRedo: boolean;
     isDirty: boolean;
-    markSaved: () => void;
+    markSaved: (snapshot?: ReservationCommand[]) => void;
     resetCommands: (newCommands: ReservationCommand[]) => void;
 };
 
@@ -145,7 +145,10 @@ export function useReservationHistory(initialCommands: ReservationCommand[]): Us
         setIsDirty(true);
     }, []);
 
-    const markSaved = useCallback(() => {
+    const markSaved = useCallback((snapshot?: ReservationCommand[]) => {
+        if (snapshot !== undefined && presentRef.current !== snapshot) {
+            return;
+        }
         setIsDirty(false);
     }, []);
 

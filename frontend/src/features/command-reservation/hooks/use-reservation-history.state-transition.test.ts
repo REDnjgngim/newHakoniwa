@@ -132,4 +132,46 @@ describe('use-reservation-history 状態遷移', () => {
         act(() => result.current.redo());
         expect(result.current.isDirty).toBe(true);
     });
+    it('markSaved(snapshot): snapshot が現在状態と一致するときのみ isDirty が false になる', () => {
+        const { result } = renderHook(() => useReservationHistory(makeExtraCommands()));
+        act(() =>
+            result.current.addCommand({
+                id: 'c',
+                commandCode: 'LEVELING',
+                name: 'C',
+                commandType: 'normal',
+                estimatedTurn: 0,
+                estimatedFundsDelta: 0,
+            })
+        );
+        const snapshot = result.current.commands;
+        act(() => result.current.markSaved(snapshot));
+        expect(result.current.isDirty).toBe(false);
+    });
+    it('markSaved(snapshot): snapshot 作成後に編集された場合は isDirty が true のまま残る', () => {
+        const { result } = renderHook(() => useReservationHistory(makeExtraCommands()));
+        act(() =>
+            result.current.addCommand({
+                id: 'c',
+                commandCode: 'LEVELING',
+                name: 'C',
+                commandType: 'normal',
+                estimatedTurn: 0,
+                estimatedFundsDelta: 0,
+            })
+        );
+        const snapshot = result.current.commands;
+        act(() =>
+            result.current.addCommand({
+                id: 'd',
+                commandCode: 'LEVELING',
+                name: 'D',
+                commandType: 'normal',
+                estimatedTurn: 0,
+                estimatedFundsDelta: 0,
+            })
+        );
+        act(() => result.current.markSaved(snapshot));
+        expect(result.current.isDirty).toBe(true);
+    });
 });

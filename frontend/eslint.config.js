@@ -8,7 +8,7 @@ import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
 
 export default [
     {
-        ignores: ['dist/**', '.vscode/**', '.idea/**', '*.config.js'],
+        ignores: ['dist/**', '.vscode/**', '.idea/**', '*.config.js', 'src/shared/api/generated/**'],
     },
     {
         files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'],

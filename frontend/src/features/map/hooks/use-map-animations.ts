@@ -1,6 +1,6 @@
 import { useCallback, type RefObject } from 'react';
 import type { AnimationLoopController, HoverState } from '../engine/types';
-import type { TileCoord } from '@/shared/terrain-types';
+import type { Coordinate } from '@/shared/terrain-types';
 import { useAnimationLoop } from './use-animation-loop';
 
 // ============================================================================
@@ -10,7 +10,7 @@ import { useAnimationLoop } from './use-animation-loop';
 // ============================================================================
 
 export type MapAnimationsParams = {
-    selectedTileRef: RefObject<TileCoord | null>;
+    selectedTileRef: RefObject<Coordinate | null>;
     hoverFadeStartRef: RefObject<number>;
     hoverStateRef: RefObject<HoverState>;
     fadeDurationMs: number;

@@ -1,0 +1,185 @@
+import type { CommandDefinition } from '@/features/command-reservation/command-definition-types';
+import type { CommandMasterDto } from '@/shared/api/masters-api';
+import { CLASSIC_OBJECT_TYPES } from './objects';
+
+export type CommandUiMeta = Pick<
+    CommandDefinition,
+    | 'cost'
+    | 'allowedTerrains'
+    | 'allowedObjects'
+    | 'requiresNoObject'
+    | 'parameterSchemas'
+    | 'estimatedTurn'
+    | 'estimatedFundsDelta'
+>;
+
+const DEFAULT_COMMAND_UI_META: CommandUiMeta = {
+    cost: 0,
+    requiresNoObject: false,
+    parameterSchemas: [],
+    estimatedTurn: 0,
+    estimatedFundsDelta: 0,
+};
+
+/** フロント専有のコマンド UI・入力補助メタ情報 */
+export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
+    LEVELING: {
+        cost: 5,
+        allowedTerrains: ['wasteland', 'plains'],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    LEVELING_FAST: {
+        cost: 100,
+        allowedTerrains: ['wasteland', 'plains'],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    RECLAIM: {
+        cost: 150,
+        allowedTerrains: ['sea', 'shallow'],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    EXCAVATION: {
+        cost: 200,
+        requiresNoObject: false,
+        parameterSchemas: [
+            {
+                kind: 'slider',
+                key: 'scale',
+                label: '規模',
+                min: 1,
+                max: 99,
+                scale: 200,
+                unit: '億円',
+            },
+        ],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    FORESTRY: {
+        cost: 50,
+        allowedTerrains: ['plains'],
+        requiresNoObject: true,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    FARM: {
+        cost: 20,
+        allowedTerrains: ['plains'],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.FARM],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    MINE: {
+        cost: 300,
+        allowedTerrains: ['mountain'],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.MINE],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    MISSILE_NORMAL: {
+        cost: 20,
+        requiresNoObject: false,
+        parameterSchemas: [
+            {
+                kind: 'slider',
+                key: 'missileCount',
+                label: '発射数',
+                min: 1,
+                max: 99,
+                unit: '発',
+            },
+            {
+                kind: 'sector-select',
+                key: 'targetSector',
+                label: '目標の世界',
+                labelSuffix: '目標の世界',
+            },
+        ],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    RECRUIT: {
+        cost: 1000,
+        requiresNoObject: false,
+        parameterSchemas: [
+            {
+                kind: 'slider',
+                key: 'stackCount',
+                label: '回数',
+                min: 1,
+                max: 99,
+                scale: 1000,
+                unit: '億円',
+            },
+        ],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    EXPORT_FOOD: {
+        cost: 0,
+        requiresNoObject: false,
+        parameterSchemas: [
+            {
+                kind: 'slider',
+                key: 'exportAmount',
+                label: '輸出量',
+                min: 1,
+                max: 99,
+                scale: 10000,
+                unit: 'トン',
+            },
+        ],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+};
+
+const DEFAULT_COMMAND_MASTERS: readonly CommandMasterDto[] = [
+    { commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'LEVELING_FAST', name: '地ならし', commandType: 'fast', hasCoordinate: true },
+    { commandCode: 'RECLAIM', name: '埋め立て', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'EXCAVATION', name: '掘削', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'FORESTRY', name: '植林', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'FARM', name: '農場整備', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'MINE', name: '採掘場整備', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'MISSILE_NORMAL', name: '通常ミサイル', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'RECRUIT', name: '誘致活動', commandType: 'normal', hasCoordinate: false },
+    { commandCode: 'EXPORT_FOOD', name: '食料輸出', commandType: 'fast', hasCoordinate: false },
+];
+
+/** サーバー配信のコマンドマスタとフロント専有の UI メタ情報を結合する */
+export function mergeCommandMasters(masters: readonly CommandMasterDto[]): CommandDefinition[] {
+    return masters.map((master) => {
+        const uiMeta = CLASSIC_COMMAND_UI_META[master.commandCode] ?? DEFAULT_COMMAND_UI_META;
+        return {
+            commandCode: master.commandCode,
+            name: master.name,
+            commandType: master.commandType,
+            hasCoordinate: master.hasCoordinate,
+            cost: uiMeta.cost,
+            ...(uiMeta.allowedTerrains !== undefined ? { allowedTerrains: uiMeta.allowedTerrains } : {}),
+            ...(uiMeta.allowedObjects !== undefined ? { allowedObjects: uiMeta.allowedObjects } : {}),
+            requiresNoObject: uiMeta.requiresNoObject ?? false,
+            parameterSchemas: uiMeta.parameterSchemas,
+            estimatedTurn: uiMeta.estimatedTurn,
+            estimatedFundsDelta: uiMeta.estimatedFundsDelta,
+        };
+    });
+}
+
+/** クラシック箱庭のデフォルトコマンド定義一覧（モック・フォールバック用） */
+export const CLASSIC_COMMANDS: CommandDefinition[] = mergeCommandMasters(DEFAULT_COMMAND_MASTERS);

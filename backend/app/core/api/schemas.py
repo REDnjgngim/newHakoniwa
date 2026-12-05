@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
@@ -8,4 +10,25 @@ class CamelModel(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,
+        from_attributes=True,
     )
+
+
+class ErrorDetailSchema(CamelModel):
+    """エラー詳細情報。"""
+
+    code: str
+    message: str
+    details: dict[str, object] | list[object] | None = None
+
+
+class ErrorResponseSchema(CamelModel):
+    """全エンドポイント共通のエラーレスポンス。"""
+
+    error: ErrorDetailSchema
+
+
+COMMON_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    404: {"model": ErrorResponseSchema, "description": "リソースが見つかりません"},
+    422: {"model": ErrorResponseSchema, "description": "バリデーションエラー"},
+}

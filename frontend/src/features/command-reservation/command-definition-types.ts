@@ -1,7 +1,7 @@
 import type { Coordinate, SectorData, TerrainType } from '@/shared/terrain-types';
 
 // パラメータのスキーマ種別
-export type ParameterKind = 'slider' | 'island-select';
+export type ParameterKind = 'slider' | 'sector-select';
 
 // スライダー型パラメータの定義
 export type SliderParamSchema = {
@@ -16,12 +16,12 @@ export type SliderParamSchema = {
     unit?: string;
 };
 
-// 島選択型パラメータの定義
+// セクター選択型パラメータの定義
 export type SelectParamSchema = {
-    kind: 'island-select';
+    kind: 'sector-select';
     key: string; // params に格納するキー名
     label: string; // 表示ラベル
-    labelSuffix: string; // IslandSearchSelect の labelSuffix
+    labelSuffix: string; // SectorSearchSelect の labelSuffix
 };
 
 export type ParameterSchema = SliderParamSchema | SelectParamSchema;

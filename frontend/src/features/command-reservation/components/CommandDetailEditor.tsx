@@ -1,12 +1,14 @@
+import { use } from 'react';
+import { GameSessionStateContext } from '@/features/game-session';
 import type { ReservationCommand } from '../types';
-import { IslandSearchSelect } from './IslandSearchSelect';
-import type { IslandSearchOption } from './IslandSearchSelect';
+import { SectorSearchSelect } from './SectorSearchSelect';
+import type { SectorSearchOption } from './SectorSearchSelect';
 import { TerrainIcon } from './TerrainIcon';
 import {
     resolveDefinition,
     clampSliderValue,
     buildCoordUpdate,
-    buildTargetIslandUpdate,
+    buildTargetSectorUpdate,
     getSelectOptions,
     computeSliderUpdate,
     toNumberParam,
@@ -16,13 +18,14 @@ import type { ParameterSchema, SliderParamSchema, SelectParamSchema } from '../c
 export type CommandDetailEditorProps = {
     command: ReservationCommand;
     onUpdate: (updatedCommand: ReservationCommand) => void;
-    islandOptions?: IslandSearchOption[];
+    sectorOptions?: SectorSearchOption[];
 };
 
-export function CommandDetailEditor({ command, onUpdate, islandOptions = [] }: CommandDetailEditorProps) {
-    const definition = resolveDefinition(command);
+export function CommandDetailEditor({ command, onUpdate, sectorOptions = [] }: CommandDetailEditorProps) {
+    const sessionState = use(GameSessionStateContext);
+    const definition = resolveDefinition(command, sessionState?.commandDefinitions);
     const params = command.params ?? {};
-    const targetIslandValue = typeof params.targetIsland === 'string' ? params.targetIsland : null;
+    const targetSectorValue = typeof params.targetSector === 'string' ? params.targetSector : null;
 
     const handleCoordSelect = (axis: 'x' | 'y', next: number) => {
         onUpdate(buildCoordUpdate(command, axis, next));
@@ -30,11 +33,11 @@ export function CommandDetailEditor({ command, onUpdate, islandOptions = [] }: C
     const handleParamTextChange = (key: string, value: string) => {
         onUpdate({ ...command, params: { ...command.params, [key]: value } });
     };
-    const handleTargetIslandChange = (islandName: string) => {
-        onUpdate(buildTargetIslandUpdate(command, islandName));
+    const handleTargetSectorChange = (sectorName: string) => {
+        onUpdate(buildTargetSectorUpdate(command, sectorName));
     };
 
-    const getSelectOptionsLocal = (schema: SelectParamSchema) => getSelectOptions(schema, islandOptions);
+    const getSelectOptionsLocal = (schema: SelectParamSchema) => getSelectOptions(schema, sectorOptions);
 
     const handleSliderValueChange = (schema: SliderParamSchema, nextSliderValue: number) => {
         const result = computeSliderUpdate(schema, command, nextSliderValue);
@@ -103,17 +106,17 @@ export function CommandDetailEditor({ command, onUpdate, islandOptions = [] }: C
                 const options = getSelectOptionsLocal(selectSchema);
                 const paramValue = params[selectSchema.key];
                 const value =
-                    selectSchema.key === 'targetIsland'
-                        ? targetIslandValue
+                    selectSchema.key === 'targetSector'
+                        ? targetSectorValue
                         : typeof paramValue === 'string'
                           ? paramValue
                           : null;
                 const onChange =
-                    selectSchema.key === 'targetIsland'
-                        ? handleTargetIslandChange
+                    selectSchema.key === 'targetSector'
+                        ? handleTargetSectorChange
                         : (v: string | null) => handleParamTextChange(selectSchema.key, v ?? '');
                 return (
-                    <IslandSearchSelect
+                    <SectorSearchSelect
                         key={selectSchema.key}
                         label={selectSchema.label}
                         options={options}
