@@ -16,6 +16,7 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     assert "ReservationCommandInput" in schemas
     assert "ClassicMastersResponse" in schemas
     assert "LayerMasterSchema" in schemas
+    assert "MapObjectSchema" in schemas
     assert "LayerSchema" not in schemas
     assert "HTTPValidationError" not in schemas
 
@@ -34,6 +35,15 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     ]["put"]
     for status_code in ("404", "422"):
         response_schema = put_commands["responses"][status_code]["content"]["application/json"][
+            "schema"
+        ]
+        assert response_schema == {"$ref": "#/components/schemas/ErrorResponseSchema"}
+
+    advance_turn = schema["paths"][
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/{{period_no}}/advance-turn"
+    ]["post"]
+    for status_code in ("404", "422"):
+        response_schema = advance_turn["responses"][status_code]["content"]["application/json"][
             "schema"
         ]
         assert response_schema == {"$ref": "#/components/schemas/ErrorResponseSchema"}

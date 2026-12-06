@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFoundError
 from app.realms.classic.masters.cache import get_masters_snapshot
 from app.realms.classic.masters.schemas import LayerMasterSchema
+from app.realms.classic.objects.queries import list_sector_map_objects
+from app.realms.classic.objects.schemas import MapObjectSchema
 from app.realms.classic.reservations.service import list_reservation_commands
 from app.realms.classic.sectors import terrain_store
 from app.realms.classic.sectors.models import ClassicSector
@@ -43,12 +45,16 @@ def get_sector_map(db: Session, sector: ClassicSector) -> SectorMapResponse:
         for layer in get_masters_snapshot(db).layers
     ]
 
+    map_objects = [
+        MapObjectSchema.from_model(obj) for obj in list_sector_map_objects(db, sector.sector_id)
+    ]
+
     return SectorMapResponse(
         sector_id=sector.sector_id,
         map_width=sector.map_width,
         map_height=sector.map_height,
         terrain_grid=terrain_grid,
-        objects=[],
+        objects=map_objects,
         units=[],
         layers=layers,
     )
