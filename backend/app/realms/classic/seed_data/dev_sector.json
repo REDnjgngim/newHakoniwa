@@ -13,15 +13,24 @@
         "status": {
             "name": "Nepthune島",
             "rank": 1,
-            "population": 90000,
-            "funds": 9999,
-            "food": 999900,
-            "area": 8800,
-            "farm": 100000,
+            "population": 18500,
+            "funds": 5000,
+            "food": 50000,
+            "area": 24,
+            "farm": 10000,
             "factory": 0,
-            "mine": 2000000,
-            "unemployed": 0
+            "mine": 5000,
+            "unemployed": 3500
         },
+        "objects": [
+            { "coordinate": { "x": 2, "y": 2 }, "layerId": 10, "objectType": "town", "scale": 12000 },
+            { "coordinate": { "x": 4, "y": 3 }, "layerId": 10, "objectType": "town", "scale": 5000 },
+            { "coordinate": { "x": 3, "y": 7 }, "layerId": 10, "objectType": "town", "scale": 1500 },
+            { "coordinate": { "x": 2, "y": 5 }, "layerId": 10, "objectType": "farm", "scale": 10000 },
+            { "coordinate": { "x": 3, "y": 3 }, "layerId": 10, "objectType": "mine", "scale": 5000 },
+            { "coordinate": { "x": 5, "y": 4 }, "layerId": 10, "objectType": "woods", "scale": 500 },
+            { "coordinate": { "x": 4, "y": 7 }, "layerId": 10, "objectType": "woods", "scale": 300 }
+        ],
         "terrainGrid": [
             [
                 { "type": "sea" },

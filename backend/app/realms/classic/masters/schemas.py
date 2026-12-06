@@ -25,6 +25,7 @@ class CommandMasterSchema(CamelModel):
     name: str
     command_type: CommandType
     has_coordinate: bool
+    cost: int
 
 
 class ClassicMastersResponse(CamelModel):

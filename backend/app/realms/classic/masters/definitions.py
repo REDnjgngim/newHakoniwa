@@ -32,6 +32,7 @@ class CommandMasterSeed(TypedDict):
     name: str
     command_type: CommandType
     has_coordinate: bool
+    cost: int
 
 
 TERRAIN_MASTERS: tuple[TerrainMasterSeed, ...] = (
@@ -57,59 +58,76 @@ COMMAND_MASTERS: tuple[CommandMasterSeed, ...] = (
         "name": "整地",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 5,
     },
     {
         "command_code": "LEVELING_FAST",
         "name": "地ならし",
         "command_type": CommandType.FAST,
         "has_coordinate": True,
+        "cost": 100,
     },
     {
         "command_code": "RECLAIM",
         "name": "埋め立て",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 150,
     },
     {
         "command_code": "EXCAVATION",
         "name": "掘削",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 200,
     },
     {
         "command_code": "FORESTRY",
         "name": "植林",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 50,
     },
     {
         "command_code": "FARM",
         "name": "農場整備",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 20,
+    },
+    {
+        "command_code": "FACTORY",
+        "name": "工場建設",
+        "command_type": CommandType.NORMAL,
+        "has_coordinate": True,
+        "cost": 100,
     },
     {
         "command_code": "MINE",
         "name": "採掘場整備",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 300,
     },
     {
         "command_code": "MISSILE_NORMAL",
         "name": "通常ミサイル",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,
+        "cost": 20,
     },
     {
         "command_code": "RECRUIT",
         "name": "誘致活動",
         "command_type": CommandType.NORMAL,
         "has_coordinate": False,
+        "cost": 1000,
     },
     {
         "command_code": "EXPORT_FOOD",
         "name": "食料輸出",
         "command_type": CommandType.FAST,
         "has_coordinate": False,
+        "cost": 0,
     },
 )

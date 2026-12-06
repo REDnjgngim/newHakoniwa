@@ -1,7 +1,9 @@
 import logging
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,7 +15,9 @@ from app.realms.classic.masters.definitions import (
     TERRAIN_MASTERS,
 )
 from app.realms.classic.masters.seed import upsert_masters
+from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.reservations.schemas import CoordinateSchema
 from app.realms.classic.sectors.models import ClassicSector
 from app.realms.classic.sectors.schemas import SectorStatusSchema
 
@@ -29,12 +33,21 @@ class _PeriodSeedData(CamelModel):
     next_turn_at: datetime
 
 
+class _ObjectSeedData(CamelModel):
+    coordinate: CoordinateSchema
+    layer_id: int = 10
+    object_type: str
+    scale: int | None = None
+    level: int | None = None
+
+
 class _SectorSeedData(CamelModel):
     sector_id: int
     map_width: int
     map_height: int
     is_torus: bool
     status: SectorStatusSchema
+    objects: list[_ObjectSeedData] = Field(default_factory=list)
     terrain_grid: list[list[dict[str, object]]]
 
 
@@ -98,10 +111,25 @@ def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
             **sector_data.status.model_dump(),
         )
         db.add(sector)
+        db.flush()
+        for obj in sector_data.objects:
+            db.add(
+                ClassicMapObject(
+                    object_id=str(uuid4()),
+                    sector_id=sector.sector_id,
+                    layer_id=obj.layer_id,
+                    coord_x=obj.coordinate.x,
+                    coord_y=obj.coordinate.y,
+                    object_type=obj.object_type,
+                    scale=obj.scale,
+                    level=obj.level,
+                )
+            )
         logger.info(
-            "開発用セクターを作成しました（sector_id=%d, name=%s）。",
+            "開発用セクターを作成しました（sector_id=%d, name=%s, オブジェクト:%d件）。",
             sector.sector_id,
             sector.name,
+            len(sector_data.objects),
         )
     else:
         logger.info(

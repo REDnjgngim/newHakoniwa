@@ -35,6 +35,7 @@ def get_masters(db: Session) -> ClassicMastersResponse:
                 name=command.name,
                 command_type=command.command_type,
                 has_coordinate=command.has_coordinate,
+                cost=command.cost,
             )
             for command in snapshot.commands
         ],

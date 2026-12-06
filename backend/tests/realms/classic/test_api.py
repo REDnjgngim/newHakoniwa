@@ -392,13 +392,22 @@ def test_get_classic_masters_returns_200_and_404_for_unknown_realm(
     assert [layer["order"] for layer in layers] == [5, 10]
     assert layers[0] == {"id": 5, "name": "地下", "order": 5, "category": "underground"}
 
-    assert len(body["commands"]) == 10
+    assert len(body["commands"]) == 11
     recruit = next(cmd for cmd in body["commands"] if cmd["commandCode"] == "RECRUIT")
     assert recruit == {
         "commandCode": "RECRUIT",
         "name": "誘致活動",
         "commandType": "normal",
         "hasCoordinate": False,
+        "cost": 1000,
+    }
+    factory = next(cmd for cmd in body["commands"] if cmd["commandCode"] == "FACTORY")
+    assert factory == {
+        "commandCode": "FACTORY",
+        "name": "工場建設",
+        "commandType": "normal",
+        "hasCoordinate": True,
+        "cost": 100,
     }
 
     wrong_realm = seeded_client.get("/api/realms/9999/masters")

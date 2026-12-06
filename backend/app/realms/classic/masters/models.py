@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Dialect, Integer, String, TypeDecorator
+from sqlalchemy import Boolean, Dialect, Integer, String, TypeDecorator, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
@@ -51,3 +51,9 @@ class ClassicCommandMaster(Base):
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     command_type: Mapped[CommandType] = mapped_column(_CommandTypeColumn(), nullable=False)
     has_coordinate: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    cost: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
