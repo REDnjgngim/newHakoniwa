@@ -82,7 +82,7 @@ COMMAND_MASTERS: tuple[CommandMasterSeed, ...] = (
         "cost": 200,
     },
     {
-        "command_code": "FORESTRY",
+        "command_code": "FOREST",
         "name": "植林",
         "command_type": CommandType.NORMAL,
         "has_coordinate": True,

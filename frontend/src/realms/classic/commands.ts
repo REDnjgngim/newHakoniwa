@@ -64,7 +64,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
         estimatedTurn: 0,
         estimatedFundsDelta: 0,
     },
-    FORESTRY: {
+    FOREST: {
         cost: 50,
         allowedTerrains: ['plains'],
         requiresNoObject: true,
@@ -153,7 +153,7 @@ const DEFAULT_COMMAND_MASTERS: readonly CommandMasterDto[] = [
     { commandCode: 'LEVELING_FAST', name: '地ならし', commandType: 'fast', hasCoordinate: true },
     { commandCode: 'RECLAIM', name: '埋め立て', commandType: 'normal', hasCoordinate: true },
     { commandCode: 'EXCAVATION', name: '掘削', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'FORESTRY', name: '植林', commandType: 'normal', hasCoordinate: true },
+    { commandCode: 'FOREST', name: '植林', commandType: 'normal', hasCoordinate: true },
     { commandCode: 'FARM', name: '農場整備', commandType: 'normal', hasCoordinate: true },
     { commandCode: 'MINE', name: '採掘場整備', commandType: 'normal', hasCoordinate: true },
     { commandCode: 'MISSILE_NORMAL', name: '通常ミサイル', commandType: 'normal', hasCoordinate: true },
