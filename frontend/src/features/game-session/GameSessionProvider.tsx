@@ -22,6 +22,7 @@ import type {
     GameSessionMasters,
     GameSessionHistoryStatus,
     GameSessionDispatch,
+    InitialSession,
 } from './types';
 
 const DEFAULT_PERIOD_STATE: PeriodState = {
@@ -43,20 +44,24 @@ export function GameSessionProvider({
     initialCommandDefinitions = CLASSIC_COMMANDS,
     initialTerrainDefinitions = DEFAULT_TERRAIN_DEFINITIONS,
     onSaveCommands,
+    onDebugAdvanceTurn,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
-    const [sectorTerrain] = useState<SectorData>(initialSector);
-    const [sectorStatus] = useState<SectorStatus>(initialSectorStatus);
-    const [periodState] = useState<PeriodState>(initialPeriodState);
-    const [sectorOptions] = useState<SectorSearchOption[]>(initialSectorOptions);
-    const [commandDefinitions] = useState<CommandDefinition[]>(initialCommandDefinitions);
-    const [terrainDefinitions] = useState<TerrainDefinition[]>(initialTerrainDefinitions);
+    const [sectorTerrain, setSectorTerrain] = useState<SectorData>(initialSector);
+    const [sectorStatus, setSectorStatus] = useState<SectorStatus>(initialSectorStatus);
+    const [periodState, setPeriodState] = useState<PeriodState>(initialPeriodState);
+    const [sectorOptions, setSectorOptions] = useState<SectorSearchOption[]>(initialSectorOptions);
+    const [commandDefinitions, setCommandDefinitions] = useState<CommandDefinition[]>(initialCommandDefinitions);
+    const [terrainDefinitions, setTerrainDefinitions] = useState<TerrainDefinition[]>(initialTerrainDefinitions);
+    const [isDebugAdvancingTurn, setIsDebugAdvancingTurn] = useState(false);
 
     const history = useReservationHistory(initialCommands);
-    const { commands, markSaved } = history;
+    const { commands, markSaved, resetCommands } = history;
 
     const commandsRef = useRef(commands);
     const onSaveCommandsRef = useRef(onSaveCommands);
+    const onDebugAdvanceTurnRef = useRef(onDebugAdvanceTurn);
+    const isDebugAdvancingTurnRef = useRef(false);
 
     useEffect(() => {
         commandsRef.current = commands;
@@ -65,6 +70,10 @@ export function GameSessionProvider({
     useEffect(() => {
         onSaveCommandsRef.current = onSaveCommands;
     }, [onSaveCommands]);
+
+    useEffect(() => {
+        onDebugAdvanceTurnRef.current = onDebugAdvanceTurn;
+    }, [onDebugAdvanceTurn]);
 
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
@@ -75,6 +84,39 @@ export function GameSessionProvider({
         await onSaveCommandsRef.current?.(snapshot);
         markSaved(snapshot);
     }, [markSaved]);
+
+    const applySessionSnapshot = useCallback(
+        (snapshot: InitialSession) => {
+            setSectorTerrain(snapshot.sectorTerrain);
+            setSectorStatus(snapshot.sectorStatus);
+            setPeriodState(snapshot.periodState);
+            setSectorOptions(snapshot.sectorOptions);
+            setCommandDefinitions(snapshot.commandDefinitions);
+            setTerrainDefinitions(snapshot.terrainDefinitions);
+            resetCommands(snapshot.commands);
+        },
+        [resetCommands]
+    );
+
+    const executeDebugAdvanceTurn = useCallback(async () => {
+        const handler = onDebugAdvanceTurnRef.current;
+        if (!handler || isDebugAdvancingTurnRef.current) {
+            return;
+        }
+        isDebugAdvancingTurnRef.current = true;
+        setIsDebugAdvancingTurn(true);
+        try {
+            const snapshot = await handler();
+            applySessionSnapshot(snapshot);
+        } catch (error) {
+            console.error('デバッグ用ターン進行に失敗しました:', error);
+        } finally {
+            isDebugAdvancingTurnRef.current = false;
+            setIsDebugAdvancingTurn(false);
+        }
+    }, [applySessionSnapshot]);
+
+    const hasDebugAdvanceTurn = onDebugAdvanceTurn !== undefined;
 
     const mastersValue: GameSessionMasters = useMemo(
         () => ({
@@ -93,8 +135,9 @@ export function GameSessionProvider({
             canUndo: history.canUndo,
             canRedo: history.canRedo,
             isDirty: history.isDirty,
+            isDebugAdvancingTurn,
         }),
-        [history.canUndo, history.canRedo, history.isDirty]
+        [history.canUndo, history.canRedo, history.isDirty, isDebugAdvancingTurn]
     );
 
     const dispatchValue: GameSessionDispatch = useMemo(
@@ -110,6 +153,7 @@ export function GameSessionProvider({
             markSaved: history.markSaved,
             saveCommands,
             resetCommands: history.resetCommands,
+            debugAdvanceTurn: hasDebugAdvanceTurn ? executeDebugAdvanceTurn : undefined,
         }),
         [
             selectTile,
@@ -123,6 +167,8 @@ export function GameSessionProvider({
             history.markSaved,
             saveCommands,
             history.resetCommands,
+            hasDebugAdvanceTurn,
+            executeDebugAdvanceTurn,
         ]
     );
 

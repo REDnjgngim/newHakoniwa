@@ -20,6 +20,8 @@ export type SessionDataSource = {
     load: () => Promise<InitialSession>;
     /** 予約コマンド一覧を永続化する */
     saveCommands: (commands: ReservationCommand[]) => Promise<void>;
+    /** デバッグ用: ターンを 1 進め、最新のセッション状態を再取得する */
+    debugAdvanceTurn?: () => Promise<InitialSession>;
 };
 
 export type GameSessionState = {
@@ -63,12 +65,16 @@ export type GameSessionActions = {
     canRedo: boolean;
     /** 変更があるか */
     isDirty: boolean;
+    /** デバッグ用ターン進行処理中か */
+    isDebugAdvancingTurn: boolean;
     /** 保存済みマーク */
     markSaved: (snapshot?: ReservationCommand[]) => void;
     /** 予約コマンドを保存する */
     saveCommands: () => Promise<void>;
     /** コマンドリセット */
     resetCommands: (newCommands: ReservationCommand[]) => void;
+    /** デバッグ用: ターンを 1 進め、セッション状態を再読込する */
+    debugAdvanceTurn?: () => Promise<void>;
 };
 
 export type GameSessionMasters = {
@@ -93,6 +99,8 @@ export type GameSessionHistoryStatus = {
     canRedo: boolean;
     /** 変更があるか */
     isDirty: boolean;
+    /** デバッグ用ターン進行処理中か */
+    isDebugAdvancingTurn: boolean;
 };
 
 export type GameSessionDispatch = {
@@ -117,6 +125,8 @@ export type GameSessionDispatch = {
     saveCommands: () => Promise<void>;
     /** コマンドリセット */
     resetCommands: (newCommands: ReservationCommand[]) => void;
+    /** デバッグ用: ターンを 1 進め、セッション状態を再読込する */
+    debugAdvanceTurn?: () => Promise<void>;
 };
 
 export type GameSessionStateContextValue = GameSessionState;
@@ -132,4 +142,5 @@ export type GameSessionProviderProps = {
     initialCommandDefinitions?: CommandDefinition[];
     initialTerrainDefinitions?: TerrainDefinition[];
     onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;
+    onDebugAdvanceTurn?: () => Promise<InitialSession>;
 };

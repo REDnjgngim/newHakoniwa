@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { act, render, renderHook } from '@testing-library/react';
+import { CLASSIC_COMMANDS, CLASSIC_TERRAINS } from '@/realms/classic';
 import type { SectorData } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
+import type { InitialSession } from './types';
 import { GameSessionProvider } from './GameSessionProvider';
 import {
     useGameSessionActions,
@@ -362,5 +364,162 @@ describe('GameSessionProvider 細粒度 Context 分離', () => {
 
         expect(onSaveCommands).toHaveBeenCalledWith([cmd]);
         expect(result.current.history.isDirty).toBe(false);
+    });
+});
+
+describe('GameSessionProvider debugAdvanceTurn', () => {
+    function createDeferredInitialSession() {
+        let resolve: (value: InitialSession) => void = () => {};
+        let reject: (reason?: unknown) => void = () => {};
+        const promise = new Promise<InitialSession>((res, rej) => {
+            resolve = res;
+            reject = rej;
+        });
+        return { promise, resolve, reject };
+    }
+
+    function createNextSession(): InitialSession {
+        return {
+            sectorTerrain: {
+                sectorId: 1,
+                mapWidth: 1,
+                mapHeight: 1,
+                terrainGrid: [[{ type: 'plain' }]],
+                objects: [{ id: 'obj-1', layerId: 1, coordinate: { x: 0, y: 0 }, objectType: 'farm', scale: 1000 }],
+                units: [],
+            },
+            sectorStatus: {
+                name: '次ターン島',
+                rank: 2,
+                population: 500,
+                funds: 900,
+                food: 400,
+                area: 2,
+                farm: 1000,
+                factory: 0,
+                mine: 0,
+                unemployed: 0,
+            },
+            periodState: {
+                realmId: 8520,
+                periodNo: 1,
+                globalTurn: 1,
+                nextTurnAt: '2026-01-01T01:00:00.000Z',
+            },
+            commands: [createTestCommand('cmd-after')],
+            sectorOptions: [{ value: '次ターン島', label: '次ターン島' }],
+            commandDefinitions: CLASSIC_COMMANDS,
+            terrainDefinitions: [...CLASSIC_TERRAINS],
+        };
+    }
+
+    it('onDebugAdvanceTurn 未指定時は dispatch.debugAdvanceTurn が undefined になる', () => {
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider initialSector={createTestSector()} initialSectorStatus={createTestStatus()}>
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        expect(result.current.dispatch.debugAdvanceTurn).toBeUndefined();
+        expect(result.current.history.isDebugAdvancingTurn).toBe(false);
+    });
+
+    it('debugAdvanceTurn 成功時にセッション全体を更新し履歴と isDirty をリセットする', async () => {
+        const deferred = createDeferredInitialSession();
+        const onDebugAdvanceTurn = vi.fn<() => Promise<InitialSession>>(() => deferred.promise);
+
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                state: useGameSessionState(),
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        act(() => {
+            result.current.dispatch.addCommand(createTestCommand('cmd-dirty'));
+        });
+        expect(result.current.history.isDirty).toBe(true);
+        expect(result.current.history.canUndo).toBe(true);
+
+        let advancePromise: Promise<void> | undefined;
+        act(() => {
+            advancePromise = result.current.dispatch.debugAdvanceTurn?.();
+        });
+
+        expect(result.current.history.isDebugAdvancingTurn).toBe(true);
+        // 実行中の二重呼び出しは無視される
+        act(() => {
+            void result.current.dispatch.debugAdvanceTurn?.();
+        });
+        expect(onDebugAdvanceTurn).toHaveBeenCalledTimes(1);
+
+        const nextSession = createNextSession();
+        await act(async () => {
+            deferred.resolve(nextSession);
+            await advancePromise;
+        });
+
+        expect(result.current.history.isDebugAdvancingTurn).toBe(false);
+        expect(result.current.history.isDirty).toBe(false);
+        expect(result.current.history.canUndo).toBe(false);
+        expect(result.current.history.canRedo).toBe(false);
+        expect(result.current.state.sectorTerrain).toEqual(nextSession.sectorTerrain);
+        expect(result.current.state.sectorStatus).toEqual(nextSession.sectorStatus);
+        expect(result.current.state.periodState).toEqual(nextSession.periodState);
+        expect(result.current.state.commands).toEqual(nextSession.commands);
+        expect(result.current.state.sectorOptions).toEqual(nextSession.sectorOptions);
+    });
+
+    it('debugAdvanceTurn 失敗時はエラーログを出力して isDebugAdvancingTurn を解除する', async () => {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const onDebugAdvanceTurn = vi.fn<() => Promise<InitialSession>>(() =>
+            Promise.reject(new Error('ターン進行エラー'))
+        );
+
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        await act(async () => {
+            await result.current.dispatch.debugAdvanceTurn?.();
+        });
+
+        expect(result.current.history.isDebugAdvancingTurn).toBe(false);
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        errorSpy.mockRestore();
     });
 });

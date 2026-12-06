@@ -6,7 +6,7 @@ import {
     mergeTerrainMasters,
 } from '@/realms/classic';
 import { fetchRealmMasters } from '@/shared/api/masters-api';
-import { fetchPeriodState } from '@/shared/api/period-api';
+import { debugAdvancePeriodTurn, fetchPeriodState } from '@/shared/api/period-api';
 import { fetchSectorMap } from '../map/api/sector-map-api';
 import { fetchSectorOverview } from '../sector-status/api/sector-overview-api';
 import { saveSectorCommands } from '../command-reservation/api/command-reservation-api';
@@ -36,28 +36,34 @@ export function createApiDataSource(options: ApiDataSourceOptions = {}): Session
     const periodNo = options.periodNo ?? CLASSIC_DEFAULT_PERIOD_NO;
     const sectorId = options.sectorId ?? CLASSIC_DEFAULT_SECTOR_ID;
 
-    return {
-        async load() {
-            const [periodState, overview, sectorTerrain, masters, sectorOptions] = await Promise.all([
-                fetchPeriodState(realmId, periodNo),
-                fetchSectorOverview(realmId, sectorId),
-                fetchSectorMap(realmId, sectorId),
-                fetchRealmMasters(realmId),
-                fetchSectorOptionsFallback(),
-            ]);
+    async function load() {
+        const [periodState, overview, sectorTerrain, masters, sectorOptions] = await Promise.all([
+            fetchPeriodState(realmId, periodNo),
+            fetchSectorOverview(realmId, sectorId),
+            fetchSectorMap(realmId, sectorId),
+            fetchRealmMasters(realmId),
+            fetchSectorOptionsFallback(),
+        ]);
 
-            return {
-                sectorTerrain,
-                sectorStatus: overview.status,
-                periodState,
-                commands: overview.commands,
-                sectorOptions,
-                commandDefinitions: mergeCommandMasters(masters.commands),
-                terrainDefinitions: mergeTerrainMasters(masters.terrains),
-            };
-        },
+        return {
+            sectorTerrain,
+            sectorStatus: overview.status,
+            periodState,
+            commands: overview.commands,
+            sectorOptions,
+            commandDefinitions: mergeCommandMasters(masters.commands),
+            terrainDefinitions: mergeTerrainMasters(masters.terrains),
+        };
+    }
+
+    return {
+        load,
         async saveCommands(commands) {
             await saveSectorCommands(realmId, sectorId, commands);
+        },
+        async debugAdvanceTurn() {
+            await debugAdvancePeriodTurn(realmId, periodNo);
+            return load();
         },
     };
 }

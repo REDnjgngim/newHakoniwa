@@ -4,7 +4,12 @@ import { HexMapPreview, type HexMapPreviewProps, type OnSelectTile } from './fea
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
-import { useGameSessionDispatch, useGameSessionMasters, useSelectedCoordinate } from './features/game-session';
+import {
+    useGameSessionDispatch,
+    useGameSessionHistoryStatus,
+    useGameSessionMasters,
+    useSelectedCoordinate,
+} from './features/game-session';
 import { CLASSIC_OBJECT_IMAGE_MAP, createTerrainResolver, resolveClassicObject } from './realms/classic';
 
 type ConnectedHexMapPreviewProps = Pick<
@@ -41,6 +46,8 @@ function ConnectedHexMapPreview({
 
 export function App() {
     const { sectorTerrain, sectorStatus, periodState, terrainDefinitions } = useGameSessionMasters();
+    const { debugAdvanceTurn } = useGameSessionDispatch();
+    const { isDirty, isDebugAdvancingTurn } = useGameSessionHistoryStatus();
     const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
@@ -57,7 +64,13 @@ export function App() {
                         {/* セクターステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
-                                <HeaderStatusBar status={sectorStatus} periodState={periodState} />
+                                <HeaderStatusBar
+                                    status={sectorStatus}
+                                    periodState={periodState}
+                                    onDebugAdvanceTurn={debugAdvanceTurn}
+                                    isDirty={isDirty}
+                                    isDebugAdvancingTurn={isDebugAdvancingTurn}
+                                />
                             </div>
                         </div>
                         <ConnectedHexMapPreview

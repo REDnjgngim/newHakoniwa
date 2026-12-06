@@ -24,6 +24,7 @@ async function bootstrap() {
                 initialCommandDefinitions={initialSession.commandDefinitions}
                 initialTerrainDefinitions={initialSession.terrainDefinitions}
                 onSaveCommands={dataSource.saveCommands}
+                onDebugAdvanceTurn={dataSource.debugAdvanceTurn}
             >
                 <App />
             </GameSessionProvider>

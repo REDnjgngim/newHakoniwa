@@ -23,3 +23,14 @@ export async function fetchPeriodState(realmId: number, periodNo: number): Promi
     }
     return data;
 }
+
+/** デバッグ用: 指定された開催（period）のターンを 1 ターン進める */
+export async function debugAdvancePeriodTurn(realmId: number, periodNo: number): Promise<PeriodState> {
+    const data = await requestJson(`/api/realms/${realmId}/periods/${periodNo}/debug/advance-turn`, {
+        method: 'POST',
+    });
+    if (!isPeriodStateResponse(data)) {
+        throw new Error('開催状態のレスポンス形式が不正です');
+    }
+    return data;
+}
