@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { ApiError } from '@/shared/api-client';
+import type { ObjectResolver } from '@/shared/terrain-types';
 import type { ReservationCommand, TabType } from '../types';
 import {
     useGameSessionCommands,
@@ -15,9 +16,10 @@ import { ToastNotification } from './ToastNotification';
 
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
+    resolveObject?: ObjectResolver;
 };
 
-export function CommandReservationPanel({ onSelectCommand }: CommandReservationPanelProps) {
+export function CommandReservationPanel({ onSelectCommand, resolveObject }: CommandReservationPanelProps) {
     const commands = useGameSessionCommands();
     const { sectorTerrain, sectorOptions, commandDefinitions, terrainDefinitions } = useGameSessionMasters();
     const { canUndo, canRedo } = useGameSessionHistoryStatus();
@@ -110,6 +112,7 @@ export function CommandReservationPanel({ onSelectCommand }: CommandReservationP
                         terrain={sectorTerrain}
                         commandDefinitions={commandDefinitions}
                         terrainDefinitions={terrainDefinitions}
+                        resolveObject={resolveObject}
                         expandedIds={expandedIds}
                         focusedId={focusedId}
                         onToggleExpand={handleToggleExpand}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toCoordKey, usePresence, type Coordinate } from '@/shared';
+import { resolveObjectsAt, toCoordKey, usePresence, type Coordinate } from '@/shared';
 import type {
     HoverCell,
     PopupPosition,
@@ -11,6 +11,8 @@ import { tileToPixel } from '../engine/geometry';
 
 export function useTerrainBubble({
     terrainGrid,
+    objects = [],
+    resolveObject,
     viewRef,
     baseTileSize,
     fadeOutDelayMs = 150,
@@ -42,9 +44,10 @@ export function useTerrainBubble({
             }
             const terrainCell = terrainGrid[cell.y]?.[cell.x];
             if (!terrainCell) return;
-            setTarget({ selection: { coord: cell, cell: terrainCell }, anchor: toAnchor(cell) });
+            const objectDisplays = resolveObjectsAt(objects, cell, resolveObject);
+            setTarget({ selection: { coord: cell, cell: terrainCell }, objectDisplays, anchor: toAnchor(cell) });
         },
-        [terrainGrid, toAnchor]
+        [terrainGrid, objects, resolveObject, toAnchor]
     );
 
     // パン・ズーム中は毎フレーム再描画せず、操作が落ち着いてから位置を合わせ直す

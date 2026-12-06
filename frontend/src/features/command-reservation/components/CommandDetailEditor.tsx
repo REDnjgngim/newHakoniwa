@@ -1,4 +1,4 @@
-import type { TerrainDefinition } from '@/shared/terrain-types';
+import type { ObjectResolver, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../types';
 import { SectorSearchSelect } from './SectorSearchSelect';
 import type { SectorSearchOption } from './SectorSearchSelect';
@@ -24,7 +24,9 @@ export type CommandDetailEditorProps = {
     onUpdate: (updatedCommand: ReservationCommand) => void;
     sectorOptions?: SectorSearchOption[];
     commandDefinitions?: readonly CommandDefinition[];
+    terrain?: SectorData;
     terrainDefinitions?: readonly TerrainDefinition[];
+    resolveObject?: ObjectResolver;
 };
 
 export function CommandDetailEditor({
@@ -32,7 +34,9 @@ export function CommandDetailEditor({
     onUpdate,
     sectorOptions = [],
     commandDefinitions,
+    terrain,
     terrainDefinitions,
+    resolveObject,
 }: CommandDetailEditorProps) {
     const definition = resolveDefinition(command, commandDefinitions);
     const params = command.params ?? {};
@@ -67,7 +71,13 @@ export function CommandDetailEditor({
             className="w-full space-y-2 py-1 text-left text-white"
             onClick={(e) => e.stopPropagation()}
         >
-            <HeaderRow command={command} onSelect={handleCoordSelect} terrainDefinitions={terrainDefinitions} />
+            <HeaderRow
+                command={command}
+                onSelect={handleCoordSelect}
+                terrain={terrain}
+                terrainDefinitions={terrainDefinitions}
+                resolveObject={resolveObject}
+            />
             {schemas.map((schema) => {
                 if (schema.kind === 'slider') {
                     const scale = schema.scale ?? 1;
@@ -156,11 +166,15 @@ export function CommandDetailEditor({
 function HeaderRow({
     command,
     onSelect,
+    terrain,
     terrainDefinitions,
+    resolveObject,
 }: {
     command: ReservationCommand;
     onSelect: (axis: 'x' | 'y', next: number) => void;
+    terrain?: SectorData;
     terrainDefinitions?: readonly TerrainDefinition[];
+    resolveObject?: ObjectResolver;
 }) {
     if (!command.coordinate) return <div className="text-left text-xs font-medium sm:text-sm">{command.name}</div>;
     return (
@@ -172,7 +186,13 @@ function HeaderRow({
             <span className="inline-flex items-center">
                 <CoordSelect axis="y" value={command.coordinate.y} onSelect={onSelect} />)
             </span>
-            <TerrainIcon coordinate={command.coordinate} terrainDefinitions={terrainDefinitions} size={20} />
+            <TerrainIcon
+                coordinate={command.coordinate}
+                terrain={terrain}
+                terrainDefinitions={terrainDefinitions}
+                resolveObject={resolveObject}
+                size={20}
+            />
             <span>{command.name}</span>
         </div>
     );

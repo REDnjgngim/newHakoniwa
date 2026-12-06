@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
-import type { SectorData, TerrainDefinition } from '@/shared/terrain-types';
+import type { ObjectResolver, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import { TerrainIcon } from './TerrainIcon';
 import { resolveTargetSectorLine, resolveStackCount } from '../command-list-item-view';
 
@@ -9,6 +9,7 @@ export type CommandListItemProps = {
     command: ReservationCommand;
     terrain?: SectorData;
     terrainDefinitions?: readonly TerrainDefinition[];
+    resolveObject?: ObjectResolver;
     /** 表示番号（= index+1）。内部に order は持たないため描画時に渡す */
     displayOrder: number;
     isExpanded: boolean;
@@ -26,6 +27,7 @@ export const CommandListItem = memo(function CommandListItem({
     command,
     terrain,
     terrainDefinitions,
+    resolveObject,
     displayOrder,
     isExpanded,
     renderDetail,
@@ -146,11 +148,12 @@ export const CommandListItem = memo(function CommandListItem({
                                     </span>
                                 )}
 
-                                {/* 地形アイコン（座標から取得した地形画像） */}
+                                {/* 地形アイコン（座標から取得した地形・オブジェクト画像） */}
                                 <TerrainIcon
                                     coordinate={command.coordinate}
                                     terrain={terrain}
                                     terrainDefinitions={terrainDefinitions}
+                                    resolveObject={resolveObject}
                                     size={isThreeLines ? 16 : 20}
                                 />
 

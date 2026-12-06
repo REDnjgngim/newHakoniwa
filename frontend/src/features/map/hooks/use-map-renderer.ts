@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { Coordinate, SectorData } from '@/shared/terrain-types';
+import type { Coordinate, ObjectResolver, SectorData } from '@/shared/terrain-types';
 import { applyCanvasRenderOptions, calcTileRenderSize, getClampedDpr } from '../engine/canvas';
 import { tileToPixel } from '../engine/geometry';
 import { drawCornerCursor, getPulseScale } from '../render/corner-cursor';
@@ -30,6 +30,7 @@ export type MapRendererParams = {
     cursorAnimStartRef: RefObject<number>;
     sector: SectorData;
     settings: ResolvedMapSettings;
+    resolveObject?: ObjectResolver;
 };
 
 export type MapRendererResult = {
@@ -50,6 +51,7 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
         cursorAnimStartRef,
         sector,
         settings,
+        resolveObject,
     } = params;
     const { mapWidth, mapHeight } = sector;
     const { renderOptions, tileSize: baseTileSize } = settings.view;
@@ -65,11 +67,11 @@ export function useMapRenderer(params: MapRendererParams): MapRendererResult {
 
     useEffect(() => {
         // キャッシュを生成してセット
-        const c = buildTerrainCache({ sector, settings, images });
+        const c = buildTerrainCache({ sector, settings, images, resolveObject });
         cacheRef.current = c;
         // 最新キャッシュの準備が完了した直後に確実にメイン Canvas へ描画
         renderRef.current();
-    }, [sector, settings, images, imageVersion]);
+    }, [sector, settings, images, imageVersion, resolveObject]);
 
     const render = useCallback(() => {
         const canvas = canvasRef.current;

@@ -1,5 +1,11 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
-import { resolveTerrainDisplay, type Coordinate, type SectorData, type TerrainResolver } from '@/shared';
+import {
+    resolveTerrainDisplay,
+    type Coordinate,
+    type ObjectResolver,
+    type SectorData,
+    type TerrainResolver,
+} from '@/shared';
 import {
     clampPanOffset,
     pixelToTile,
@@ -26,12 +32,21 @@ export type CanvasMapProps = {
     sector: SectorData;
     selectedCoord: Coordinate | null;
     resolveTerrain?: TerrainResolver;
+    resolveObject?: ObjectResolver;
     settings: ResolvedMapSettings;
     onSelect?: OnSelectTile;
     sectorName?: string;
 };
 
-export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onSelect, sectorName }: CanvasMapProps) {
+export function CanvasMap({
+    sector,
+    selectedCoord,
+    resolveTerrain,
+    resolveObject,
+    settings,
+    onSelect,
+    sectorName,
+}: CanvasMapProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -41,13 +56,15 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
     const hoverFadeStartRef = useRef<number>(0); // ホバー位置が変わった時刻(ms)。ここからフェードアウトを始める
     const cursorAnimStartRef = useRef<number>(0); // カーソルアニメーション開始時刻(ms)。パルスの位相計算に使う
 
-    const { mapWidth, mapHeight, terrainGrid } = sector;
+    const { mapWidth, mapHeight, terrainGrid, objects } = sector;
     const { theme, tileSize: baseTileSize, initialScale, panLimitMode } = settings.view;
 
     const viewRef = useRef<ViewState>({ offsetX: 0, offsetY: 0, scale: initialScale });
 
     const { bubble, onCellHovered, onViewChange } = useTerrainBubble({
         terrainGrid,
+        objects,
+        resolveObject,
         viewRef,
         baseTileSize,
     });
@@ -84,6 +101,7 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
         cursorAnimStartRef,
         sector,
         settings,
+        resolveObject,
     });
 
     const { cursorLoop, handleHoverChange } = useMapAnimations({
@@ -237,6 +255,7 @@ export function CanvasMap({ sector, selectedCoord, resolveTerrain, settings, onS
                     <TerrainBubble
                         coord={bubble.item.selection.coord}
                         terrain={resolveTerrainDisplay(bubble.item.selection.cell.type, resolveTerrain)}
+                        objectDisplays={bubble.item.objectDisplays}
                         sectorName={sectorName}
                         anchorPosition={bubble.item.anchor}
                         visible={bubble.visible}
