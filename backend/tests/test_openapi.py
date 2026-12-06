@@ -40,7 +40,7 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
         assert response_schema == {"$ref": "#/components/schemas/ErrorResponseSchema"}
 
     advance_turn = schema["paths"][
-        f"/api/realms/{CLASSIC_REALM_ID}/periods/{{period_no}}/advance-turn"
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/{{period_no}}/debug/advance-turn"
     ]["post"]
     for status_code in ("404", "422"):
         response_schema = advance_turn["responses"][status_code]["content"]["application/json"][

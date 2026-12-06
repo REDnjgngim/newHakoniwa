@@ -23,15 +23,15 @@ def get_period_state(
 
 
 @router.post(
-    "/periods/{period_no}/advance-turn",
+    "/periods/{period_no}/debug/advance-turn",
     response_model=PeriodStateResponse,
     response_model_exclude_none=True,
     responses=COMMON_ERROR_RESPONSES,
-    summary="開発用ターン進行",
+    summary="デバッグ用ターン進行",
 )
-def advance_period_turn(
+def debug_advance_period_turn(
     period_no: int,
     db: DbTransactionSession,
 ) -> PeriodStateResponse:
-    """開発用: 指定された開催（period）のターンを 1 ターン進める。"""
+    """デバッグ用: 指定された開催（period）のターンを 1 ターン進める。"""
     return service.advance_turn(db, CLASSIC_REALM_ID, period_no)

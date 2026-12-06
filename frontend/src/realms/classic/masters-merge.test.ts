@@ -35,13 +35,14 @@ describe('classic masters merge', () => {
     });
 
     describe('mergeCommandMasters', () => {
-        it('サーバー配信の name / commandType / hasCoordinate を採用し UI メタ情報を補完する', () => {
+        it('サーバー配信の name / commandType / hasCoordinate / cost を採用し UI メタ情報を補完する', () => {
             const merged = mergeCommandMasters([
                 {
                     commandCode: 'MISSILE_NORMAL',
                     name: '強化ミサイル',
                     commandType: 'fast',
                     hasCoordinate: false,
+                    cost: 99,
                 },
             ]);
 
@@ -52,9 +53,34 @@ describe('classic masters merge', () => {
                 name: '強化ミサイル',
                 commandType: 'fast',
                 hasCoordinate: false,
-                cost: expectedUi?.cost,
+                cost: 99,
                 parameterSchemas: expectedUi?.parameterSchemas,
             });
+        });
+
+        it('FACTORY 定義と RECRUIT の stackCount 回数スキーマが正しく設定されている', () => {
+            const factory = CLASSIC_COMMANDS.find((c) => c.commandCode === 'FACTORY');
+            expect(factory).toMatchObject({
+                commandCode: 'FACTORY',
+                name: '工場建設',
+                commandType: 'normal',
+                hasCoordinate: true,
+                cost: 100,
+                allowedTerrains: ['plains'],
+                allowedObjects: ['factory'],
+                requiresNoObject: false,
+            });
+
+            const recruit = CLASSIC_COMMANDS.find((c) => c.commandCode === 'RECRUIT');
+            expect(recruit?.parameterSchemas).toEqual([
+                {
+                    kind: 'slider',
+                    key: 'stackCount',
+                    label: '回数',
+                    min: 1,
+                    max: 99,
+                },
+            ]);
         });
 
         it('未知の commandCode でもデフォルト値で安全に返却する', () => {
@@ -64,6 +90,7 @@ describe('classic masters merge', () => {
                     name: '特別コマンド',
                     commandType: 'normal',
                     hasCoordinate: true,
+                    cost: 42,
                 },
             ]);
 
@@ -73,7 +100,7 @@ describe('classic masters merge', () => {
                     name: '特別コマンド',
                     commandType: 'normal',
                     hasCoordinate: true,
-                    cost: 0,
+                    cost: 42,
                     requiresNoObject: false,
                     parameterSchemas: [],
                     estimatedTurn: 0,

@@ -33,6 +33,38 @@ describe('sector-map-api', () => {
             expect(init?.method).toBeUndefined();
         });
 
+        it('scale と level が null のオブジェクトを欠落させず undefined に正規化する', async () => {
+            const payload = {
+                sectorId: 3,
+                mapWidth: 12,
+                mapHeight: 12,
+                terrainGrid: [[{ type: 'sea' }]],
+                objects: [
+                    {
+                        id: 'oil-1',
+                        coordinate: { x: 0, y: 0 },
+                        layerId: 10,
+                        objectType: 'oil_field',
+                        scale: null,
+                        level: null,
+                    },
+                ],
+                units: [],
+            };
+            fetchMock.mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
+
+            const result = await fetchSectorMap(8520, 3);
+
+            expect(result.objects).toEqual([
+                {
+                    id: 'oil-1',
+                    coordinate: { x: 0, y: 0 },
+                    layerId: 10,
+                    objectType: 'oil_field',
+                },
+            ]);
+        });
+
         it.each([
             ['配列', []],
             ['mapWidth 欠落', { sectorId: 3, mapHeight: 12, terrainGrid: [], objects: [], units: [] }],

@@ -27,7 +27,8 @@ function isCommandMasterDto(value: unknown): value is CommandMasterDto {
         typeof value.commandCode === 'string' &&
         typeof value.name === 'string' &&
         (value.commandType === 'normal' || value.commandType === 'fast') &&
-        typeof value.hasCoordinate === 'boolean'
+        typeof value.hasCoordinate === 'boolean' &&
+        typeof value.cost === 'number'
     );
 }
 

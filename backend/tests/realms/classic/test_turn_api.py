@@ -47,7 +47,7 @@ def test_advance_turn_executes_commands_and_persists_map_objects_and_status(
     )
     assert put_res.status_code == 200
 
-    advance_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/advance-turn")
+    advance_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/advance-turn")
     assert advance_res.status_code == 200
     advance_body = advance_res.json()
     assert advance_body["realmId"] == CLASSIC_REALM_ID
@@ -100,7 +100,7 @@ def test_advance_turn_updates_rankings_across_multiple_sectors(
     seeded_db.add(second_sector)
     seeded_db.commit()
 
-    advance_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/advance-turn")
+    advance_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/advance-turn")
     assert advance_res.status_code == 200
 
     sector1 = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1").json()
@@ -114,7 +114,9 @@ def test_advance_turn_returns_404_for_missing_period_or_wrong_realm(
     seeded_db: Session,
 ) -> None:
     """存在しない開催番号または別 realm の場合は 404 NOT_FOUND を返すことを確認する。"""
-    missing_period = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/999/advance-turn")
+    missing_period = seeded_client.post(
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/999/debug/advance-turn"
+    )
     assert missing_period.status_code == 404
     assert missing_period.json()["error"]["code"] == "NOT_FOUND"
 
@@ -133,11 +135,11 @@ def test_advance_turn_returns_404_for_missing_period_or_wrong_realm(
     seeded_db.commit()
 
     other_realm_period = seeded_client.post(
-        f"/api/realms/{CLASSIC_REALM_ID}/periods/2/advance-turn"
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/2/debug/advance-turn"
     )
     assert other_realm_period.status_code == 404
     assert other_realm_period.json()["error"]["code"] == "NOT_FOUND"
 
-    wrong_realm = seeded_client.post("/api/realms/9999/periods/1/advance-turn")
+    wrong_realm = seeded_client.post("/api/realms/9999/periods/1/debug/advance-turn")
     assert wrong_realm.status_code == 404
     assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"

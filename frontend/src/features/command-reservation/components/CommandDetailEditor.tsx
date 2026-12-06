@@ -54,7 +54,7 @@ export function CommandDetailEditor({
         const result = computeSliderUpdate(schema, command, nextSliderValue);
         onUpdate({
             ...command,
-            summaryText: result.summaryText,
+            ...(schema.key !== 'stackCount' ? { summaryText: result.summaryText } : {}),
             params: result.updatedParams,
         });
     };

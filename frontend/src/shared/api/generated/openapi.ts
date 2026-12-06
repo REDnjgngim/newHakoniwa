@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms/8520/periods/{period_no}/debug/advance-turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * デバッグ用ターン進行
+         * @description デバッグ用: 指定された開催（period）のターンを 1 ターン進める。
+         */
+        post: operations["debug_advance_period_turn_api_realms_8520_periods__period_no__debug_advance_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/8520/sectors/{sector_id}": {
         parameters: {
             query?: never;
@@ -152,6 +172,8 @@ export interface components {
             commandType: components["schemas"]["CommandType"];
             /** Hascoordinate */
             hasCoordinate: boolean;
+            /** Cost */
+            cost: number;
         };
         /**
          * CommandType
@@ -203,6 +225,23 @@ export interface components {
             order: number;
             /** Category */
             category: string;
+        };
+        /**
+         * MapObjectSchema
+         * @description マップ上の施設・資源オブジェクト項目。
+         */
+        MapObjectSchema: {
+            /** Id */
+            id: string;
+            coordinate: components["schemas"]["CoordinateSchema"];
+            /** Layerid */
+            layerId: number;
+            /** Objecttype */
+            objectType: string;
+            /** Scale */
+            scale?: number | null;
+            /** Level */
+            level?: number | null;
         };
         /**
          * PeriodStateResponse
@@ -296,9 +335,7 @@ export interface components {
             /** Terraingrid */
             terrainGrid: components["schemas"]["TerrainCellSchema"][][];
             /** Objects */
-            objects?: {
-                [key: string]: unknown;
-            }[];
+            objects?: components["schemas"]["MapObjectSchema"][];
             /** Units */
             units?: {
                 [key: string]: unknown;
@@ -411,6 +448,46 @@ export interface operations {
         };
     };
     get_period_state_api_realms_8520_periods__period_no__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodStateResponse"];
+                };
+            };
+            /** @description リソースが見つかりません */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+            /** @description バリデーションエラー */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+        };
+    };
+    debug_advance_period_turn_api_realms_8520_periods__period_no__debug_advance_turn_post: {
         parameters: {
             query?: never;
             header?: never;

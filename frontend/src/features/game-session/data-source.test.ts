@@ -90,7 +90,13 @@ describe('SessionDataSource', () => {
                 terrains: [{ terrainType: 'sea', name: 'サーバー海' }],
                 layers: [{ id: 1, name: '地形', order: 0, category: 'terrain' }],
                 commands: [
-                    { commandCode: 'RECLAIM', name: 'サーバー埋め立て', commandType: 'fast', hasCoordinate: true },
+                    {
+                        commandCode: 'RECLAIM',
+                        name: 'サーバー埋め立て',
+                        commandType: 'fast',
+                        hasCoordinate: true,
+                        cost: 150,
+                    },
                 ],
             };
 
