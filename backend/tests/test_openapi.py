@@ -48,6 +48,15 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
         ]
         assert response_schema == {"$ref": "#/components/schemas/ErrorResponseSchema"}
 
+    debug_reset = schema["paths"][
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/{{period_no}}/debug/reset"
+    ]["post"]
+    for status_code in ("404", "422"):
+        response_schema = debug_reset["responses"][status_code]["content"]["application/json"][
+            "schema"
+        ]
+        assert response_schema == {"$ref": "#/components/schemas/ErrorResponseSchema"}
+
 
 def test_export_openapi_writes_valid_json(tmp_path: Path) -> None:
     """export_openapi が app.openapi() と一致する JSON を書き出すことを確認する。"""

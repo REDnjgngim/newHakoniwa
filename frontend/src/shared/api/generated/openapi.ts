@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms/8520/periods/{period_no}/debug/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * デバッグ用開催・島リセット
+         * @description デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。
+         */
+        post: operations["debug_reset_period_api_realms_8520_periods__period_no__debug_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/8520/sectors/{sector_id}": {
         parameters: {
             query?: never;
@@ -488,6 +508,46 @@ export interface operations {
         };
     };
     debug_advance_period_turn_api_realms_8520_periods__period_no__debug_advance_turn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodStateResponse"];
+                };
+            };
+            /** @description リソースが見つかりません */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+            /** @description バリデーションエラー */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+        };
+    };
+    debug_reset_period_api_realms_8520_periods__period_no__debug_reset_post: {
         parameters: {
             query?: never;
             header?: never;

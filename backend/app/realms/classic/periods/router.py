@@ -35,3 +35,18 @@ def debug_advance_period_turn(
 ) -> PeriodStateResponse:
     """デバッグ用: 指定された開催（period）のターンを 1 ターン進める。"""
     return service.advance_turn(db, CLASSIC_REALM_ID, period_no)
+
+
+@router.post(
+    "/periods/{period_no}/debug/reset",
+    response_model=PeriodStateResponse,
+    response_model_exclude_none=True,
+    responses=COMMON_ERROR_RESPONSES,
+    summary="デバッグ用開催・島リセット",
+)
+def debug_reset_period(
+    period_no: int,
+    db: DbTransactionSession,
+) -> PeriodStateResponse:
+    """デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。"""
+    return service.debug_reset_period(db, CLASSIC_REALM_ID, period_no)

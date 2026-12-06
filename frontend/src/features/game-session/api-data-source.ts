@@ -6,7 +6,7 @@ import {
     mergeTerrainMasters,
 } from '@/realms/classic';
 import { fetchRealmMasters } from '@/shared/api/masters-api';
-import { debugAdvancePeriodTurn, fetchPeriodState } from '@/shared/api/period-api';
+import { debugAdvancePeriodTurn, debugResetPeriod, fetchPeriodState } from '@/shared/api/period-api';
 import { fetchSectorMap } from '../map/api/sector-map-api';
 import { fetchSectorOverview } from '../sector-status/api/sector-overview-api';
 import { saveSectorCommands } from '../command-reservation/api/command-reservation-api';
@@ -63,6 +63,10 @@ export function createApiDataSource(options: ApiDataSourceOptions = {}): Session
         },
         async debugAdvanceTurn() {
             await debugAdvancePeriodTurn(realmId, periodNo);
+            return load();
+        },
+        async debugReset() {
+            await debugResetPeriod(realmId, periodNo);
             return load();
         },
     };

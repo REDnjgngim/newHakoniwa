@@ -52,6 +52,7 @@ describe('SessionDataSource', () => {
 
             await expect(mockDataSource.saveCommands([makeCommand()])).resolves.toBeUndefined();
             expect(mockDataSource.debugAdvanceTurn).toBeUndefined();
+            expect(mockDataSource.debugReset).toBeUndefined();
         });
     });
 
@@ -214,6 +215,77 @@ describe('SessionDataSource', () => {
             const session = await dataSource.debugAdvanceTurn?.();
 
             expect(callOrder[0]).toBe('POST /api/realms/9001/periods/3/debug/advance-turn');
+            expect(fetchMock).toHaveBeenCalledTimes(5);
+            expect(session?.periodState).toEqual(periodPayload);
+            expect(session?.sectorStatus).toEqual(overviewPayload.status);
+            expect(session?.sectorTerrain).toEqual(mapPayload);
+            expect(session?.commands).toEqual([]);
+        });
+
+        it('debugReset() が POST debug/reset 後に load() で初期セッションを再取得する', async () => {
+            const callOrder: string[] = [];
+            const periodPayload = {
+                realmId: 9001,
+                periodNo: 3,
+                globalTurn: 0,
+                nextTurnAt: '2026-01-01T00:00:00.000Z',
+            };
+            const overviewPayload = {
+                sectorId: 7,
+                status: {
+                    name: '初期島',
+                    rank: 1,
+                    population: 18500,
+                    funds: 5000,
+                    food: 50000,
+                    area: 24,
+                    farm: 10000,
+                    factory: 0,
+                    mine: 5000,
+                    unemployed: 3500,
+                },
+                commands: [],
+            };
+            const mapPayload = {
+                sectorId: 7,
+                mapWidth: 12,
+                mapHeight: 12,
+                terrainGrid: [[{ type: 'plains' }]],
+                objects: [],
+                units: [],
+            };
+            const mastersPayload = {
+                terrains: [{ terrainType: 'plains', name: '平地' }],
+                layers: [{ id: 10, name: '地表', order: 10, category: 'surface' }],
+                commands: [],
+            };
+
+            fetchMock.mockImplementation((input, init) => {
+                const url = String(input);
+                const method = init?.method ?? 'GET';
+                callOrder.push(`${method} ${url}`);
+                if (method === 'POST' && url === '/api/realms/9001/periods/3/debug/reset') {
+                    return Promise.resolve(new Response(JSON.stringify(periodPayload), { status: 200 }));
+                }
+                if (method === 'GET' && url === '/api/realms/9001/periods/3') {
+                    return Promise.resolve(new Response(JSON.stringify(periodPayload), { status: 200 }));
+                }
+                if (method === 'GET' && url === '/api/realms/9001/sectors/7') {
+                    return Promise.resolve(new Response(JSON.stringify(overviewPayload), { status: 200 }));
+                }
+                if (method === 'GET' && url === '/api/realms/9001/sectors/7/map') {
+                    return Promise.resolve(new Response(JSON.stringify(mapPayload), { status: 200 }));
+                }
+                if (method === 'GET' && url === '/api/realms/9001/masters') {
+                    return Promise.resolve(new Response(JSON.stringify(mastersPayload), { status: 200 }));
+                }
+                return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+            });
+
+            const dataSource = createApiDataSource({ realmId: 9001, periodNo: 3, sectorId: 7 });
+            const session = await dataSource.debugReset?.();
+
+            expect(callOrder[0]).toBe('POST /api/realms/9001/periods/3/debug/reset');
             expect(fetchMock).toHaveBeenCalledTimes(5);
             expect(session?.periodState).toEqual(periodPayload);
             expect(session?.sectorStatus).toEqual(overviewPayload.status);

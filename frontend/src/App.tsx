@@ -46,8 +46,8 @@ function ConnectedHexMapPreview({
 
 export function App() {
     const { sectorTerrain, sectorStatus, periodState, terrainDefinitions } = useGameSessionMasters();
-    const { debugAdvanceTurn } = useGameSessionDispatch();
-    const { isDirty, isDebugAdvancingTurn } = useGameSessionHistoryStatus();
+    const { debugAdvanceTurn, debugReset } = useGameSessionDispatch();
+    const { isDirty, isDebugAdvancingTurn, isDebugResetting } = useGameSessionHistoryStatus();
     const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
@@ -68,8 +68,10 @@ export function App() {
                                     status={sectorStatus}
                                     periodState={periodState}
                                     onDebugAdvanceTurn={debugAdvanceTurn}
+                                    onDebugReset={debugReset}
                                     isDirty={isDirty}
                                     isDebugAdvancingTurn={isDebugAdvancingTurn}
+                                    isDebugResetting={isDebugResetting}
                                 />
                             </div>
                         </div>

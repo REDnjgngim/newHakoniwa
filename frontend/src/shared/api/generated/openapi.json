@@ -153,6 +153,59 @@
         }
       }
     },
+    "/api/realms/8520/periods/{period_no}/debug/reset": {
+      "post": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "デバッグ用開催・島リセット",
+        "description": "デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。",
+        "operationId": "debug_reset_period_api_realms_8520_periods__period_no__debug_reset_post",
+        "parameters": [
+          {
+            "name": "period_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Period No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodStateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/8520/sectors/{sector_id}": {
       "get": {
         "tags": [

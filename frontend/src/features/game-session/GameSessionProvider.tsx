@@ -45,6 +45,7 @@ export function GameSessionProvider({
     initialTerrainDefinitions = DEFAULT_TERRAIN_DEFINITIONS,
     onSaveCommands,
     onDebugAdvanceTurn,
+    onDebugReset,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
     const [sectorTerrain, setSectorTerrain] = useState<SectorData>(initialSector);
@@ -54,6 +55,7 @@ export function GameSessionProvider({
     const [commandDefinitions, setCommandDefinitions] = useState<CommandDefinition[]>(initialCommandDefinitions);
     const [terrainDefinitions, setTerrainDefinitions] = useState<TerrainDefinition[]>(initialTerrainDefinitions);
     const [isDebugAdvancingTurn, setIsDebugAdvancingTurn] = useState(false);
+    const [isDebugResetting, setIsDebugResetting] = useState(false);
 
     const history = useReservationHistory(initialCommands);
     const { commands, markSaved, resetCommands } = history;
@@ -61,7 +63,9 @@ export function GameSessionProvider({
     const commandsRef = useRef(commands);
     const onSaveCommandsRef = useRef(onSaveCommands);
     const onDebugAdvanceTurnRef = useRef(onDebugAdvanceTurn);
+    const onDebugResetRef = useRef(onDebugReset);
     const isDebugAdvancingTurnRef = useRef(false);
+    const isDebugResettingRef = useRef(false);
 
     useEffect(() => {
         commandsRef.current = commands;
@@ -74,6 +78,10 @@ export function GameSessionProvider({
     useEffect(() => {
         onDebugAdvanceTurnRef.current = onDebugAdvanceTurn;
     }, [onDebugAdvanceTurn]);
+
+    useEffect(() => {
+        onDebugResetRef.current = onDebugReset;
+    }, [onDebugReset]);
 
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
@@ -100,7 +108,7 @@ export function GameSessionProvider({
 
     const executeDebugAdvanceTurn = useCallback(async () => {
         const handler = onDebugAdvanceTurnRef.current;
-        if (!handler || isDebugAdvancingTurnRef.current) {
+        if (!handler || isDebugAdvancingTurnRef.current || isDebugResettingRef.current) {
             return;
         }
         isDebugAdvancingTurnRef.current = true;
@@ -116,7 +124,27 @@ export function GameSessionProvider({
         }
     }, [applySessionSnapshot]);
 
+    const executeDebugReset = useCallback(async () => {
+        const handler = onDebugResetRef.current;
+        if (!handler || isDebugAdvancingTurnRef.current || isDebugResettingRef.current) {
+            return;
+        }
+        isDebugResettingRef.current = true;
+        setIsDebugResetting(true);
+        try {
+            const snapshot = await handler();
+            applySessionSnapshot(snapshot);
+            setSelectedCoordinate(null);
+        } catch (error) {
+            console.error('デバッグ用リセットに失敗しました:', error);
+        } finally {
+            isDebugResettingRef.current = false;
+            setIsDebugResetting(false);
+        }
+    }, [applySessionSnapshot]);
+
     const hasDebugAdvanceTurn = onDebugAdvanceTurn !== undefined;
+    const hasDebugReset = onDebugReset !== undefined;
 
     const mastersValue: GameSessionMasters = useMemo(
         () => ({
@@ -136,8 +164,9 @@ export function GameSessionProvider({
             canRedo: history.canRedo,
             isDirty: history.isDirty,
             isDebugAdvancingTurn,
+            isDebugResetting,
         }),
-        [history.canUndo, history.canRedo, history.isDirty, isDebugAdvancingTurn]
+        [history.canUndo, history.canRedo, history.isDirty, isDebugAdvancingTurn, isDebugResetting]
     );
 
     const dispatchValue: GameSessionDispatch = useMemo(
@@ -154,6 +183,7 @@ export function GameSessionProvider({
             saveCommands,
             resetCommands: history.resetCommands,
             debugAdvanceTurn: hasDebugAdvanceTurn ? executeDebugAdvanceTurn : undefined,
+            debugReset: hasDebugReset ? executeDebugReset : undefined,
         }),
         [
             selectTile,
@@ -169,6 +199,8 @@ export function GameSessionProvider({
             history.resetCommands,
             hasDebugAdvanceTurn,
             executeDebugAdvanceTurn,
+            hasDebugReset,
+            executeDebugReset,
         ]
     );
 

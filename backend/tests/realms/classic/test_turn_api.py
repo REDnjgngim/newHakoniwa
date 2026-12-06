@@ -143,3 +143,94 @@ def test_advance_turn_returns_404_for_missing_period_or_wrong_realm(
     wrong_realm = seeded_client.post("/api/realms/9999/periods/1/debug/advance-turn")
     assert wrong_realm.status_code == 404
     assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_debug_reset_restores_initial_period_sector_objects_and_clears_reservations(
+    seeded_client: TestClient,
+) -> None:
+    """デバッグリセットでターン・地形・オブジェクト・ステータス・予約が初期シード状態に戻る。"""
+    initial_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/1").json()
+    initial_overview = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1").json()
+    initial_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map").json()
+
+    # 予約を保存しターンを進めて状態を変更する
+    commands_payload = {
+        "commands": [
+            {
+                "id": "fast-clear-woods",
+                "commandCode": "LEVELING_FAST",
+                "coordinate": {"x": 5, "y": 4},
+                "estimatedTurn": 1,
+                "estimatedFundsDelta": -100,
+            },
+            {
+                "id": "keep-next-turn",
+                "commandCode": "FACTORY",
+                "coordinate": {"x": 6, "y": 5},
+                "estimatedTurn": 2,
+                "estimatedFundsDelta": -100,
+            },
+        ]
+    }
+    put_res = seeded_client.put(
+        f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
+        json=commands_payload,
+    )
+    assert put_res.status_code == 200
+
+    advance_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/advance-turn")
+    assert advance_res.status_code == 200
+    assert advance_res.json()["globalTurn"] == initial_period["globalTurn"] + 1
+
+    # リセットを実行する
+    reset_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/reset")
+    assert reset_res.status_code == 200
+    reset_body = reset_res.json()
+    assert reset_body["realmId"] == CLASSIC_REALM_ID
+    assert reset_body["periodNo"] == 1
+    assert reset_body["globalTurn"] == initial_period["globalTurn"]
+
+    after_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/1").json()
+    assert after_period["globalTurn"] == initial_period["globalTurn"]
+
+    overview = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1").json()
+    assert overview["commands"] == []
+    assert overview["status"] == initial_overview["status"]
+
+    after_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map").json()
+    assert after_map["terrainGrid"] == initial_map["terrainGrid"]
+    assert len(after_map["objects"]) == 7
+    woods_obj = next(obj for obj in after_map["objects"] if obj["coordinate"] == {"x": 5, "y": 4})
+    assert woods_obj["objectType"] == "woods"
+    assert woods_obj["scale"] == 500
+
+
+def test_debug_reset_returns_404_for_missing_period_or_wrong_realm(
+    seeded_client: TestClient,
+    seeded_db: Session,
+) -> None:
+    """デバッグリセットで存在しない開催番号または別 realm の場合は 404 NOT_FOUND を返す。"""
+    missing_period = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/999/debug/reset")
+    assert missing_period.status_code == 404
+    assert missing_period.json()["error"]["code"] == "NOT_FOUND"
+
+    from app.realms.classic.periods.models import ClassicPeriod
+
+    seeded_db.add(
+        ClassicPeriod(
+            period_id=99,
+            realm_id=9999,
+            period_no=2,
+            global_turn=1,
+            next_turn_at=datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+        )
+    )
+    seeded_db.commit()
+
+    other_realm_period = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/2/debug/reset")
+    assert other_realm_period.status_code == 404
+    assert other_realm_period.json()["error"]["code"] == "NOT_FOUND"
+
+    wrong_realm = seeded_client.post("/api/realms/9999/periods/1/debug/reset")
+    assert wrong_realm.status_code == 404
+    assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"

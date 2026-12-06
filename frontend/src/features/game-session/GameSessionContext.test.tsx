@@ -429,7 +429,9 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
         );
 
         expect(result.current.dispatch.debugAdvanceTurn).toBeUndefined();
+        expect(result.current.dispatch.debugReset).toBeUndefined();
         expect(result.current.history.isDebugAdvancingTurn).toBe(false);
+        expect(result.current.history.isDebugResetting).toBe(false);
     });
 
     it('debugAdvanceTurn 成功時にセッション全体を更新し履歴と isDirty をリセットする', async () => {
@@ -519,6 +521,98 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
         });
 
         expect(result.current.history.isDebugAdvancingTurn).toBe(false);
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        errorSpy.mockRestore();
+    });
+
+    it('debugReset 成功時にセッションを更新・選択座標と履歴をリセットし、処理中は相互排他する', async () => {
+        const deferred = createDeferredInitialSession();
+        const onDebugReset = vi.fn<() => Promise<InitialSession>>(() => deferred.promise);
+        const onDebugAdvanceTurn = vi.fn<() => Promise<InitialSession>>(() => Promise.resolve(createNextSession()));
+
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+                onDebugReset={onDebugReset}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                state: useGameSessionState(),
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        act(() => {
+            result.current.dispatch.selectTile({ x: 0, y: 0 });
+            result.current.dispatch.addCommand(createTestCommand('cmd-dirty'));
+        });
+        expect(result.current.state.selectedCoordinate).toEqual({ x: 0, y: 0 });
+        expect(result.current.history.isDirty).toBe(true);
+
+        let resetPromise: Promise<void> | undefined;
+        act(() => {
+            resetPromise = result.current.dispatch.debugReset?.();
+        });
+
+        expect(result.current.history.isDebugResetting).toBe(true);
+        // 実行中は debugReset の二重呼び出しも debugAdvanceTurn も無視される
+        act(() => {
+            void result.current.dispatch.debugReset?.();
+            void result.current.dispatch.debugAdvanceTurn?.();
+        });
+        expect(onDebugReset).toHaveBeenCalledTimes(1);
+        expect(onDebugAdvanceTurn).not.toHaveBeenCalled();
+
+        const resetSnapshot = createNextSession();
+        await act(async () => {
+            deferred.resolve(resetSnapshot);
+            await resetPromise;
+        });
+
+        expect(result.current.history.isDebugResetting).toBe(false);
+        expect(result.current.history.isDirty).toBe(false);
+        expect(result.current.state.selectedCoordinate).toBeNull();
+        expect(result.current.state.sectorTerrain).toEqual(resetSnapshot.sectorTerrain);
+        expect(result.current.state.sectorStatus).toEqual(resetSnapshot.sectorStatus);
+        expect(result.current.state.periodState).toEqual(resetSnapshot.periodState);
+        expect(result.current.state.commands).toEqual(resetSnapshot.commands);
+    });
+
+    it('debugReset 失敗時はエラーログを出力して isDebugResetting を解除する', async () => {
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const onDebugReset = vi.fn<() => Promise<InitialSession>>(() => Promise.reject(new Error('リセットエラー')));
+
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onDebugReset={onDebugReset}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                dispatch: useGameSessionDispatch(),
+                history: useGameSessionHistoryStatus(),
+            }),
+            { wrapper }
+        );
+
+        await act(async () => {
+            await result.current.dispatch.debugReset?.();
+        });
+
+        expect(result.current.history.isDebugResetting).toBe(false);
         expect(errorSpy).toHaveBeenCalledTimes(1);
         errorSpy.mockRestore();
     });

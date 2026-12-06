@@ -22,20 +22,32 @@ export function HeaderStatusBar({
     status,
     periodState,
     onDebugAdvanceTurn,
+    onDebugReset,
     isDirty = false,
     isDebugAdvancingTurn = false,
+    isDebugResetting = false,
     className = '',
 }: HeaderStatusBarProps) {
     const [expanded, setExpanded] = useSessionState(SESSION_KEY, false);
     const toggle = () => setExpanded((prev) => !prev);
+    const isDebugActionBusy = isDebugAdvancingTurn || isDebugResetting;
 
     const handleDebugAdvanceTurnClick = (e: MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
-        if (!onDebugAdvanceTurn || isDebugAdvancingTurn) return;
+        if (!onDebugAdvanceTurn || isDebugActionBusy) return;
         if (isDirty && !window.confirm('未保存のコマンド予約があります。破棄してターンを進めますか？')) {
             return;
         }
         void onDebugAdvanceTurn();
+    };
+
+    const handleDebugResetClick = (e: MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        if (!onDebugReset || isDebugActionBusy) return;
+        if (!window.confirm('島とターンを初期状態へリセットしますか？')) {
+            return;
+        }
+        void onDebugReset();
     };
 
     return (
@@ -57,10 +69,20 @@ export function HeaderStatusBar({
                             <button
                                 type="button"
                                 onClick={handleDebugAdvanceTurnClick}
-                                disabled={isDebugAdvancingTurn}
+                                disabled={isDebugActionBusy}
                                 className="cursor-pointer rounded border border-amber-300/60 bg-amber-500/20 px-1.5 py-0.5 text-[clamp(9px,2.7cqi,12px)] font-bold text-amber-100 transition hover:bg-amber-500/35 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 +1 Turn
+                            </button>
+                        )}
+                        {onDebugReset && (
+                            <button
+                                type="button"
+                                onClick={handleDebugResetClick}
+                                disabled={isDebugActionBusy}
+                                className="cursor-pointer rounded border border-rose-300/60 bg-rose-500/20 px-1.5 py-0.5 text-[clamp(9px,2.7cqi,12px)] font-bold text-rose-100 transition hover:bg-rose-500/35 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Reset
                             </button>
                         )}
                     </div>
