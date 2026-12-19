@@ -145,13 +145,11 @@ def test_advance_turn_returns_404_for_missing_period_or_wrong_realm(
     assert wrong_realm.json()["error"]["code"] == "NOT_FOUND"
 
 
-def test_debug_reset_restores_initial_period_sector_objects_and_clears_reservations(
+def test_debug_reset_resets_turn_to_zero_creates_new_island_and_clears_reservations(
     seeded_client: TestClient,
 ) -> None:
-    """デバッグリセットでターン・地形・オブジェクト・ステータス・予約が初期シード状態に戻る。"""
+    """デバッグリセットでターンが0になり、新しい島が生成され予約が消去される。"""
     initial_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/1").json()
-    initial_overview = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1").json()
-    initial_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map").json()
 
     # 予約を保存しターンを進めて状態を変更する
     commands_payload = {
@@ -183,26 +181,62 @@ def test_debug_reset_restores_initial_period_sector_objects_and_clears_reservati
     assert advance_res.json()["globalTurn"] == initial_period["globalTurn"] + 1
 
     # リセットを実行する
+    before_reset = datetime.now(UTC)
     reset_res = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/reset")
+    after_reset = datetime.now(UTC)
     assert reset_res.status_code == 200
     reset_body = reset_res.json()
     assert reset_body["realmId"] == CLASSIC_REALM_ID
     assert reset_body["periodNo"] == 1
-    assert reset_body["globalTurn"] == initial_period["globalTurn"]
+    assert reset_body["globalTurn"] == 0
+
+    next_turn_at = datetime.fromisoformat(reset_body["nextTurnAt"].replace("Z", "+00:00"))
+    assert before_reset.timestamp() + 5 * 3600 <= next_turn_at.timestamp()
+    assert next_turn_at.timestamp() <= after_reset.timestamp() + 7 * 3600
 
     after_period = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/periods/1").json()
-    assert after_period["globalTurn"] == initial_period["globalTurn"]
+    assert after_period["globalTurn"] == 0
 
     overview = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1").json()
     assert overview["commands"] == []
-    assert overview["status"] == initial_overview["status"]
+    assert overview["status"]["name"] == "Nepthune島"
+    assert overview["status"]["rank"] == 1
+    assert overview["status"]["funds"] == 100
+    assert overview["status"]["food"] == 10000
+    assert overview["status"]["population"] == 1000
+    assert overview["status"]["farm"] == 0
+    assert overview["status"]["factory"] == 0
+    assert overview["status"]["mine"] == 0
+    assert overview["status"]["unemployed"] == 1000
 
     after_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map").json()
-    assert after_map["terrainGrid"] == initial_map["terrainGrid"]
-    assert len(after_map["objects"]) == 7
-    woods_obj = next(obj for obj in after_map["objects"] if obj["coordinate"] == {"x": 5, "y": 4})
-    assert woods_obj["objectType"] == "woods"
-    assert woods_obj["scale"] == 500
+    terrain_grid = after_map["terrainGrid"]
+    land_count = sum(
+        1 for row in terrain_grid for cell in row if cell["type"] not in ("sea", "shallow")
+    )
+    assert overview["status"]["area"] == land_count
+
+    mountain_count = sum(1 for row in terrain_grid for cell in row if cell["type"] == "mountain")
+    assert mountain_count == 1
+
+    objects = after_map["objects"]
+    assert len(objects) == 6
+    woods = [obj for obj in objects if obj["objectType"] == "woods"]
+    towns = [obj for obj in objects if obj["objectType"] == "town"]
+    assert len(woods) == 4
+    assert all(obj["scale"] == 500 for obj in woods)
+    assert len(towns) == 2
+    assert all(obj["scale"] == 500 for obj in towns)
+    for obj in objects:
+        coord = obj["coordinate"]
+        assert terrain_grid[coord["y"]][coord["x"]]["type"] == "plains"
+
+    # リセット直後に 1 ターン進めてエラーなく Turn 1 に進む
+    next_advance_res = seeded_client.post(
+        f"/api/realms/{CLASSIC_REALM_ID}/periods/1/debug/advance-turn"
+    )
+    assert next_advance_res.status_code == 200
+    assert next_advance_res.json()["globalTurn"] == 1
 
 
 def test_debug_reset_returns_404_for_missing_period_or_wrong_realm(

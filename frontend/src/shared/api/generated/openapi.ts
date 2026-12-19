@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * デバッグ用開催・島リセット
-         * @description デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。
+         * @description デバッグ用: 指定された開催のターンを 0 にリセットし、新しい島を再生成する。
          */
         post: operations["debug_reset_period_api_realms_8520_periods__period_no__debug_reset_post"];
         delete?: never;

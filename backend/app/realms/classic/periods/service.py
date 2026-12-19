@@ -5,7 +5,7 @@ from app.core.errors import NotFoundError
 from app.realms.classic.engine.runner import advance_period_turn
 from app.realms.classic.periods.models import ClassicPeriod
 from app.realms.classic.periods.schemas import PeriodStateResponse
-from app.realms.classic.seed import reset_classic_period_to_seed
+from app.realms.classic.seed import reset_classic_period
 
 
 def get_period_state(db: Session, realm_id: int, period_no: int) -> PeriodStateResponse:
@@ -29,6 +29,6 @@ def advance_turn(db: Session, realm_id: int, period_no: int) -> PeriodStateRespo
 
 
 def debug_reset_period(db: Session, realm_id: int, period_no: int) -> PeriodStateResponse:
-    """デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。"""
-    period = reset_classic_period_to_seed(db, realm_id, period_no)
+    """デバッグ用: 指定された開催のターンを 0 にリセットし、新しい島を再生成する。"""
+    period = reset_classic_period(db, realm_id, period_no)
     return PeriodStateResponse.model_validate(period)

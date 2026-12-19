@@ -48,5 +48,5 @@ def debug_reset_period(
     period_no: int,
     db: DbTransactionSession,
 ) -> PeriodStateResponse:
-    """デバッグ用: 指定された開催のセクター・オブジェクト・予約を初期シード状態へリセットする。"""
+    """デバッグ用: 指定された開催のターンを 0 にリセットし、新しい島を再生成する。"""
     return service.debug_reset_period(db, CLASSIC_REALM_ID, period_no)
