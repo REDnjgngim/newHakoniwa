@@ -11,6 +11,7 @@ from app.realms.classic.config import (
     TURN_INTERVAL_HOURS,
 )
 from app.realms.classic.engine.runner import advance_period_turn
+from app.realms.classic.logs.models import ClassicLog
 from app.realms.classic.masters.seed import upsert_masters
 from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.periods.models import ClassicPeriod
@@ -68,6 +69,8 @@ def reset_classic_period(
             )
         )
         db.execute(delete(ClassicMapObject).where(ClassicMapObject.sector_id.in_(sector_ids)))
+        # SQLite で外部キー制約が無効な場合でも旧ログが残らないよう明示削除する
+        db.execute(delete(ClassicLog).where(ClassicLog.sector_id.in_(sector_ids)))
         db.execute(delete(ClassicSector).where(ClassicSector.sector_id.in_(sector_ids)))
         db.flush()
 
