@@ -1,6 +1,5 @@
-from app.core.api.schemas import CamelModel
+from app.core.api.schemas import CamelModel, CoordinateSchema
 from app.realms.classic.objects.models import ClassicMapObject
-from app.realms.classic.reservations.schemas import CoordinateSchema
 
 
 class MapObjectSchema(CamelModel):

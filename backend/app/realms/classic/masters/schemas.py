@@ -1,4 +1,5 @@
 from app.core.api.schemas import CamelModel
+from app.realms.classic.masters.cache import CachedLayerMaster
 from app.realms.classic.masters.definitions import CommandType
 
 
@@ -16,6 +17,16 @@ class LayerMasterSchema(CamelModel):
     name: str
     order: int
     category: str
+
+    @classmethod
+    def from_cached(cls, layer: CachedLayerMaster) -> "LayerMasterSchema":
+        """キャッシュ済みレイヤーマスタから API レスポンス用スキーマを生成する。"""
+        return cls(
+            id=layer.layer_id,
+            name=layer.name,
+            order=layer.display_order,
+            category=layer.category,
+        )
 
 
 class CommandMasterSchema(CamelModel):

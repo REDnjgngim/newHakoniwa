@@ -35,15 +35,7 @@ def get_sector_map(db: Session, sector: ClassicSector) -> SectorMapResponse:
 
     terrain_grid = [[TerrainCellSchema.model_validate(cell) for cell in row] for row in raw_terrain]
 
-    layers = [
-        LayerMasterSchema(
-            id=layer.layer_id,
-            name=layer.name,
-            order=layer.display_order,
-            category=layer.category,
-        )
-        for layer in get_masters_snapshot(db).layers
-    ]
+    layers = [LayerMasterSchema.from_cached(layer) for layer in get_masters_snapshot(db).layers]
 
     map_objects = [
         MapObjectSchema.from_model(obj) for obj in list_sector_map_objects(db, sector.sector_id)
