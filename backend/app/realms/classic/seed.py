@@ -1,22 +1,15 @@
 import argparse
 import logging
-import random
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
 from pydantic import Field
-from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.core.api.schemas import CamelModel
+from app.core.api.schemas import CamelModel, CoordinateSchema
 from app.core.db.session import get_session_factory
-from app.core.errors import NotFoundError
-from app.realms.classic.config import (
-    DEFAULT_ISLAND_NAME,
-    DEFAULT_SECTOR_ID,
-    TURN_INTERVAL_HOURS,
-)
+from app.realms.classic.config import SURFACE_LAYER_ID
 from app.realms.classic.masters.definitions import (
     COMMAND_MASTERS,
     LAYER_MASTERS,
@@ -25,16 +18,14 @@ from app.realms.classic.masters.definitions import (
 from app.realms.classic.masters.seed import upsert_masters
 from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.periods.models import ClassicPeriod
-from app.realms.classic.reservations.models import ClassicCommandReservation
-from app.realms.classic.reservations.schemas import CoordinateSchema
-from app.realms.classic.sectors.island_generator import (
-    create_sector_from_generated_island,
-    generate_new_island,
-)
+from app.realms.classic.periods.queries import find_period
+from app.realms.classic.periods.service import reset_classic_period
 from app.realms.classic.sectors.models import ClassicSector
 from app.realms.classic.sectors.schemas import SectorStatusSchema
 
 DEV_SECTOR_JSON_PATH = Path(__file__).resolve().parent / "seed_data" / "dev_sector.json"
+
+__all__ = ["DEV_SECTOR_JSON_PATH", "DevSeedPayload", "reset_classic_period", "seed_classic"]
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +39,7 @@ class _PeriodSeedData(CamelModel):
 
 class _ObjectSeedData(CamelModel):
     coordinate: CoordinateSchema
-    layer_id: int = 10
+    layer_id: int = SURFACE_LAYER_ID
     object_type: str
     scale: int | None = None
     level: int | None = None
@@ -69,6 +60,10 @@ class DevSeedPayload(CamelModel):
 
     period: _PeriodSeedData
     sector: _SectorSeedData
+
+
+def _load_seed_payload(seed_path: Path) -> DevSeedPayload:
+    return DevSeedPayload.model_validate_json(seed_path.read_text(encoding="utf-8"))
 
 
 def _create_sector_with_objects(
@@ -114,16 +109,11 @@ def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
         len(COMMAND_MASTERS),
     )
 
-    payload = DevSeedPayload.model_validate_json(seed_path.read_text(encoding="utf-8"))
+    payload = _load_seed_payload(seed_path)
     period_data = payload.period
     sector_data = payload.sector
 
-    period = db.scalar(
-        select(ClassicPeriod).where(
-            ClassicPeriod.realm_id == period_data.realm_id,
-            ClassicPeriod.period_no == period_data.period_no,
-        )
-    )
+    period = find_period(db, period_data.realm_id, period_data.period_no)
     if period is None:
         period = ClassicPeriod(
             realm_id=period_data.realm_id,
@@ -165,69 +155,6 @@ def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
     logger.info("クラシック箱庭のシード処理が完了しました。")
 
 
-def reset_classic_period(
-    db: Session,
-    realm_id: int,
-    period_no: int,
-    *,
-    rng: random.Random | None = None,
-    now: datetime | None = None,
-) -> ClassicPeriod:
-    """指定開催のセクター・オブジェクト・予約を削除し、Turn 0 と新しい島で初期化する。"""
-    period = db.scalar(
-        select(ClassicPeriod).where(
-            ClassicPeriod.realm_id == realm_id,
-            ClassicPeriod.period_no == period_no,
-        )
-    )
-    if period is None:
-        raise NotFoundError("指定された開催が見つかりません")
-
-    upsert_masters(db)
-
-    existing_sectors = list(
-        db.scalars(select(ClassicSector).where(ClassicSector.period_id == period.period_id)).all()
-    )
-    island_name = DEFAULT_ISLAND_NAME
-    sector_ids: list[int] = []
-    for existing in existing_sectors:
-        sector_ids.append(existing.sector_id)
-        if existing.sector_id == DEFAULT_SECTOR_ID and existing.name:
-            island_name = existing.name
-
-    if sector_ids:
-        db.execute(
-            delete(ClassicCommandReservation).where(
-                ClassicCommandReservation.sector_id.in_(sector_ids)
-            )
-        )
-        db.execute(delete(ClassicMapObject).where(ClassicMapObject.sector_id.in_(sector_ids)))
-        db.execute(delete(ClassicSector).where(ClassicSector.sector_id.in_(sector_ids)))
-        db.flush()
-
-    current_time = now or datetime.now(UTC)
-    period.global_turn = 0
-    period.next_turn_at = current_time + timedelta(hours=TURN_INTERVAL_HOURS)
-
-    island = generate_new_island(name=island_name, rank=1, rng=rng)
-    sector = create_sector_from_generated_island(
-        db,
-        period_id=period.period_id,
-        sector_id=DEFAULT_SECTOR_ID,
-        island=island,
-    )
-    db.flush()
-    logger.info(
-        "開催を Turn 0 へリセットし、新しい島を生成しました"
-        "（realm_id=%d, period_no=%d, sector_id=%d, name=%s）。",
-        realm_id,
-        period_no,
-        sector.sector_id,
-        sector.name,
-    )
-    return period
-
-
 def _main() -> None:
     parser = argparse.ArgumentParser(description="クラシック箱庭シード・初期化CLI")
     parser.add_argument(
@@ -241,14 +168,11 @@ def _main() -> None:
     session_factory = get_session_factory()
     with session_factory() as session:
         if args.reset:
-            payload = DevSeedPayload.model_validate_json(
-                DEV_SECTOR_JSON_PATH.read_text(encoding="utf-8")
-            )
-            existing_period = session.scalar(
-                select(ClassicPeriod).where(
-                    ClassicPeriod.realm_id == payload.period.realm_id,
-                    ClassicPeriod.period_no == payload.period.period_no,
-                )
+            payload = _load_seed_payload(DEV_SECTOR_JSON_PATH)
+            existing_period = find_period(
+                session,
+                payload.period.realm_id,
+                payload.period.period_no,
             )
             if existing_period is None:
                 seed_classic(session)
