@@ -1,6 +1,3 @@
-from collections.abc import Mapping
-from uuid import uuid4
-
 from app.realms.classic.config import (
     EXCAVATION_MIN_SCALE,
     EXCAVATION_OIL_PERMILLE_PER_UNIT,
@@ -10,21 +7,22 @@ from app.realms.classic.config import (
     EXPORT_FOOD_MIN_AMOUNT,
     EXPORT_FOOD_UNIT_AMOUNT,
     PROBABILITY_DENOMINATOR,
-    SURFACE_LAYER_ID,
 )
 from app.realms.classic.engine.commands.spec import CheckReason, CheckResult, CommandExecContext
 from app.realms.classic.engine.state import MapObjectState
+from app.realms.classic.masters.definitions import ObjectType, TerrainType
+from app.realms.classic.types import CommandParamsMapping, is_strict_int
 
 
 def resolve_excavation_scale(
-    params: Mapping[str, bool | int | float | str] | None,
+    params: CommandParamsMapping | None,
 ) -> tuple[int, int] | None:
     """掘削の数量と消費額 (quantity, cost) を解決する。不正時は None。"""
     if params is None or "scale" not in params:
         return (1, EXCAVATION_UNIT_COST)
 
     raw_scale = params["scale"]
-    if isinstance(raw_scale, bool) or not isinstance(raw_scale, int):
+    if not is_strict_int(raw_scale):
         return None
     if raw_scale < EXCAVATION_MIN_SCALE or raw_scale % EXCAVATION_UNIT_COST != 0:
         return None
@@ -54,16 +52,16 @@ def execute_excavation(ctx: CommandExecContext) -> None:
     quantity = resolved[0] if resolved is not None else 1
 
     terrain_type = ctx.sector.get_terrain(ctx.coord).type
-    if terrain_type == "mountain":
+    if terrain_type == TerrainType.MOUNTAIN:
         ctx.sector.remove_object(ctx.coord)
-        ctx.sector.set_terrain(ctx.coord, "wasteland")
-    elif terrain_type in ("wasteland", "plains"):
+        ctx.sector.set_terrain(ctx.coord, TerrainType.WASTELAND)
+    elif terrain_type in (TerrainType.WASTELAND, TerrainType.PLAINS):
         ctx.sector.remove_object(ctx.coord)
-        ctx.sector.set_terrain(ctx.coord, "shallow")
-    elif terrain_type == "shallow":
+        ctx.sector.set_terrain(ctx.coord, TerrainType.SHALLOW)
+    elif terrain_type == TerrainType.SHALLOW:
         ctx.sector.remove_object(ctx.coord)
-        ctx.sector.set_terrain(ctx.coord, "sea")
-    elif terrain_type == "sea":
+        ctx.sector.set_terrain(ctx.coord, TerrainType.SEA)
+    elif terrain_type == TerrainType.SEA:
         existing = ctx.sector.get_object(ctx.coord)
         oil_chance_permille = min(
             PROBABILITY_DENOMINATOR,
@@ -73,27 +71,17 @@ def execute_excavation(ctx: CommandExecContext) -> None:
             existing is None
             and ctx.world.rng.randint(1, PROBABILITY_DENOMINATOR) <= oil_chance_permille
         ):
-            ctx.sector.set_object(
-                MapObjectState(
-                    object_id=str(uuid4()),
-                    layer_id=SURFACE_LAYER_ID,
-                    coord_x=ctx.coord.x,
-                    coord_y=ctx.coord.y,
-                    object_type="oil_field",
-                    scale=None,
-                    level=None,
-                )
-            )
+            ctx.sector.set_object(MapObjectState.create_surface(ctx.coord, ObjectType.OIL_FIELD))
 
 
 def resolve_export_food_amount(
-    params: Mapping[str, bool | int | float | str] | None,
+    params: CommandParamsMapping | None,
 ) -> int | None:
     """食料輸出の輸出量（トン）を解決する。不正時は None。"""
     if params is None or "exportAmount" not in params:
         return None
     raw_amount = params["exportAmount"]
-    if isinstance(raw_amount, bool) or not isinstance(raw_amount, int):
+    if not is_strict_int(raw_amount):
         return None
     if (
         raw_amount < EXPORT_FOOD_MIN_AMOUNT

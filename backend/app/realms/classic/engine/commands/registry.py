@@ -30,43 +30,60 @@ from app.realms.classic.engine.commands.special import (
     execute_recruit,
     resolve_excavation_cost,
 )
+from app.realms.classic.masters.definitions import ObjectType, TerrainType
 
-_LEVELING_ALLOWED_OBJECTS = frozenset({"town", "woods", "farm", "factory", "mine"})
+_LEVELING_ALLOWED_OBJECTS = frozenset(
+    {
+        ObjectType.TOWN,
+        ObjectType.WOODS,
+        ObjectType.FARM,
+        ObjectType.FACTORY,
+        ObjectType.MINE,
+    }
+)
 
 _SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         command_code="LEVELING",
-        allowed_terrains=frozenset({"wasteland", "plains"}),
+        allowed_terrains=frozenset({TerrainType.WASTELAND, TerrainType.PLAINS}),
         allowed_objects=_LEVELING_ALLOWED_OBJECTS,
         execute=execute_leveling,
         side_effects=(buried_treasure_effect,),
     ),
     CommandSpec(
         command_code="LEVELING_FAST",
-        allowed_terrains=frozenset({"wasteland", "plains"}),
+        allowed_terrains=frozenset({TerrainType.WASTELAND, TerrainType.PLAINS}),
         allowed_objects=_LEVELING_ALLOWED_OBJECTS,
         execute=execute_leveling,
     ),
     CommandSpec(
         command_code="RECLAIM",
-        allowed_terrains=frozenset({"sea", "shallow"}),
-        allowed_objects=frozenset({"oil_field"}),
+        allowed_terrains=frozenset({TerrainType.SEA, TerrainType.SHALLOW}),
+        allowed_objects=frozenset({ObjectType.OIL_FIELD}),
         execute=execute_reclaim,
         side_effects=(shallow_law_effect,),
     ),
     CommandSpec(
         command_code="EXCAVATION",
-        allowed_terrains=frozenset({"mountain", "wasteland", "plains", "shallow", "sea"}),
+        allowed_terrains=frozenset(
+            {
+                TerrainType.MOUNTAIN,
+                TerrainType.WASTELAND,
+                TerrainType.PLAINS,
+                TerrainType.SHALLOW,
+                TerrainType.SEA,
+            }
+        ),
         param_check=check_excavation_params,
         cost_resolver=resolve_excavation_cost,
         execute=execute_excavation,
     ),
     CommandSpec(
         command_code="FOREST",
-        allowed_terrains=frozenset({"plains"}),
+        allowed_terrains=frozenset({TerrainType.PLAINS}),
         requires_no_object=True,
         execute=make_facility_executor(
-            object_type="woods",
+            object_type=ObjectType.WOODS,
             initial_scale=WOODS_INITIAL_SCALE,
             upgrade_step=0,
             max_scale=WOODS_INITIAL_SCALE,
@@ -74,11 +91,11 @@ _SPECS: tuple[CommandSpec, ...] = (
     ),
     CommandSpec(
         command_code="FARM",
-        allowed_terrains=frozenset({"plains"}),
-        allowed_objects=frozenset({"farm"}),
-        custom_check=make_facility_check("farm", FARM_MAX_SCALE),
+        allowed_terrains=frozenset({TerrainType.PLAINS}),
+        allowed_objects=frozenset({ObjectType.FARM}),
+        custom_check=make_facility_check(ObjectType.FARM, FARM_MAX_SCALE),
         execute=make_facility_executor(
-            object_type="farm",
+            object_type=ObjectType.FARM,
             initial_scale=FARM_INITIAL_SCALE,
             upgrade_step=FARM_UPGRADE_STEP,
             max_scale=FARM_MAX_SCALE,
@@ -86,11 +103,11 @@ _SPECS: tuple[CommandSpec, ...] = (
     ),
     CommandSpec(
         command_code="FACTORY",
-        allowed_terrains=frozenset({"plains"}),
-        allowed_objects=frozenset({"factory"}),
-        custom_check=make_facility_check("factory", FACTORY_MAX_SCALE),
+        allowed_terrains=frozenset({TerrainType.PLAINS}),
+        allowed_objects=frozenset({ObjectType.FACTORY}),
+        custom_check=make_facility_check(ObjectType.FACTORY, FACTORY_MAX_SCALE),
         execute=make_facility_executor(
-            object_type="factory",
+            object_type=ObjectType.FACTORY,
             initial_scale=FACTORY_INITIAL_SCALE,
             upgrade_step=FACTORY_UPGRADE_STEP,
             max_scale=FACTORY_MAX_SCALE,
@@ -98,11 +115,11 @@ _SPECS: tuple[CommandSpec, ...] = (
     ),
     CommandSpec(
         command_code="MINE",
-        allowed_terrains=frozenset({"mountain"}),
-        allowed_objects=frozenset({"mine"}),
-        custom_check=make_facility_check("mine", MINE_MAX_SCALE),
+        allowed_terrains=frozenset({TerrainType.MOUNTAIN}),
+        allowed_objects=frozenset({ObjectType.MINE}),
+        custom_check=make_facility_check(ObjectType.MINE, MINE_MAX_SCALE),
         execute=make_facility_executor(
-            object_type="mine",
+            object_type=ObjectType.MINE,
             initial_scale=MINE_INITIAL_SCALE,
             upgrade_step=MINE_UPGRADE_STEP,
             max_scale=MINE_MAX_SCALE,

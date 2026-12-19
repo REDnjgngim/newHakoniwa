@@ -1,14 +1,16 @@
 from collections.abc import Callable
-from uuid import uuid4
 
 from app.core.hex import get_neighbors
 from app.realms.classic.config import (
+    BURIED_TREASURE_MAX_FUNDS,
+    BURIED_TREASURE_MIN_FUNDS,
     BURIED_TREASURE_PERMILLE,
     PROBABILITY_DENOMINATOR,
-    SURFACE_LAYER_ID,
+    SHALLOW_LAW_MAX_SEA_NEIGHBORS,
 )
 from app.realms.classic.engine.commands.spec import CheckReason, CheckResult, CommandExecContext
 from app.realms.classic.engine.state import MapObjectState
+from app.realms.classic.masters.definitions import NON_LAND_TERRAINS, TerrainType
 
 
 def execute_leveling(ctx: CommandExecContext) -> None:
@@ -16,13 +18,16 @@ def execute_leveling(ctx: CommandExecContext) -> None:
     if ctx.coord is None:
         return
     ctx.sector.remove_object(ctx.coord)
-    ctx.sector.set_terrain(ctx.coord, "plains", has_impact_mark=False)
+    ctx.sector.set_terrain(ctx.coord, TerrainType.PLAINS, has_impact_mark=False)
 
 
 def buried_treasure_effect(ctx: CommandExecContext) -> None:
     """整地の副次効果: 1%（10/1000）の確率で埋蔵金（100〜1,000 億円）を加算する。"""
     if ctx.world.rng.randint(1, PROBABILITY_DENOMINATOR) <= BURIED_TREASURE_PERMILLE:
-        ctx.sector.funds += ctx.world.rng.randint(100, 1000)
+        ctx.sector.funds += ctx.world.rng.randint(
+            BURIED_TREASURE_MIN_FUNDS,
+            BURIED_TREASURE_MAX_FUNDS,
+        )
 
 
 def execute_reclaim(ctx: CommandExecContext) -> None:
@@ -31,10 +36,10 @@ def execute_reclaim(ctx: CommandExecContext) -> None:
         return
     terrain_type = ctx.sector.get_terrain(ctx.coord).type
     ctx.sector.remove_object(ctx.coord)
-    if terrain_type == "sea":
-        ctx.sector.set_terrain(ctx.coord, "shallow")
+    if terrain_type == TerrainType.SEA:
+        ctx.sector.set_terrain(ctx.coord, TerrainType.SHALLOW)
     else:
-        ctx.sector.set_terrain(ctx.coord, "wasteland")
+        ctx.sector.set_terrain(ctx.coord, TerrainType.WASTELAND)
 
 
 def shallow_law_effect(ctx: CommandExecContext) -> None:
@@ -42,18 +47,18 @@ def shallow_law_effect(ctx: CommandExecContext) -> None:
     if ctx.coord is None:
         return
     # execute_reclaim 実行後に wasteland になった場合のみ、元地形が shallow だったと判定する
-    if ctx.sector.get_terrain(ctx.coord).type != "wasteland":
+    if ctx.sector.get_terrain(ctx.coord).type != TerrainType.WASTELAND:
         return
 
     neighbors = get_neighbors(ctx.coord, ctx.sector.grid_bounds())
     sea_or_shallow_count = sum(
-        1 for neighbor in neighbors if ctx.sector.get_terrain(neighbor).type in ("sea", "shallow")
+        1 for neighbor in neighbors if ctx.sector.get_terrain(neighbor).type in NON_LAND_TERRAINS
     )
-    if sea_or_shallow_count <= 3:
+    if sea_or_shallow_count <= SHALLOW_LAW_MAX_SEA_NEIGHBORS:
         for neighbor in neighbors:
-            if ctx.sector.get_terrain(neighbor).type == "sea":
+            if ctx.sector.get_terrain(neighbor).type == TerrainType.SEA:
                 ctx.sector.remove_object(neighbor)
-                ctx.sector.set_terrain(neighbor, "shallow")
+                ctx.sector.set_terrain(neighbor, TerrainType.SHALLOW)
 
 
 def make_facility_check(
@@ -91,15 +96,7 @@ def make_facility_executor(
         existing = ctx.sector.get_object(ctx.coord)
         if existing is None:
             ctx.sector.set_object(
-                MapObjectState(
-                    object_id=str(uuid4()),
-                    layer_id=SURFACE_LAYER_ID,
-                    coord_x=ctx.coord.x,
-                    coord_y=ctx.coord.y,
-                    object_type=object_type,
-                    scale=initial_scale,
-                    level=None,
-                )
+                MapObjectState.create_surface(ctx.coord, object_type, scale=initial_scale)
             )
             return
         existing.scale = min(max_scale, (existing.scale or 0) + upgrade_step)
