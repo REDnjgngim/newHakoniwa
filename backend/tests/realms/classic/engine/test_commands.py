@@ -26,14 +26,17 @@ from app.realms.classic.engine.commands import (
     execute_command,
     get_command_spec,
 )
+from app.realms.classic.engine.stages import execute_commands_stage
 from app.realms.classic.engine.state import (
     MapObjectState,
     TerrainCellState,
 )
+from app.realms.classic.logs.events import ClassicEventType, TerrainChangeCause
 from app.realms.classic.masters.definitions import COMMAND_MASTERS
 from tests.realms.classic.engine.factories import (
     find_seed_for_roll,
     make_command_context,
+    make_reservation,
     make_sector,
     make_world,
 )
@@ -421,3 +424,251 @@ def test_recruit_and_export_food_and_validation_errors() -> None:
     )
     assert unsupported.ok is False
     assert unsupported.reason == CheckReason.UNSUPPORTED_COMMAND
+
+
+def test_command_events_for_all_ten_domestic_commands_and_bundled_effects() -> None:
+    """内政 10 コマンド成功イベントと副次効果の同一 action_id 結束を確認する。"""
+    # 1. 整地（撤去＋埋蔵金が同一 action_id）
+    treasure_seed = find_seed_for_roll(BURIED_TREASURE_PERMILLE, should_hit=True)
+    sector = make_sector(width=6, height=6, funds=5000, food=50000, area=0, name="イベント島")
+    world = make_world([sector], global_turn=1, seed=treasure_seed)
+    c_level = OffsetCoord(0, 0)
+    sector.set_terrain(c_level, "wasteland", has_impact_mark=True)
+    sector.set_object(
+        MapObjectState(
+            object_id="town-del",
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=0,
+            coord_y=0,
+            object_type="town",
+            scale=500,
+        )
+    )
+    sector.reservations = [make_reservation("r-level", "LEVELING", c_level)]
+    execute_commands_stage(world, [sector.sector_id])
+    level_drafts = world.events.drafts
+    assert [d.event_type for d in level_drafts] == [
+        ClassicEventType.COMMAND_EXECUTED,
+        ClassicEventType.BURIED_TREASURE,
+    ]
+    assert level_drafts[0].action_id == level_drafts[1].action_id
+    assert level_drafts[0].metadata["before_terrain"] == "wasteland"
+    assert level_drafts[0].metadata["after_terrain"] == "plains"
+    assert level_drafts[0].metadata["removed_object_id"] == "town-del"
+    assert level_drafts[0].metadata["removed_object_type"] == "town"
+    assert level_drafts[0].metadata["coord"] == {"x": 0, "y": 0}
+    assert level_drafts[1].metadata["command_code"] == "LEVELING"
+    assert level_drafts[1].metadata["coord"] == {"x": 0, "y": 0}
+    world.events.clear()
+
+    # 2. 地ならし（LEVELING_FAST）
+    c_fast = OffsetCoord(1, 0)
+    sector.set_terrain(c_fast, "wasteland")
+    sector.reservations = [make_reservation("r-fast", "LEVELING_FAST", c_fast)]
+    execute_commands_stage(world, [sector.sector_id])
+    fast_drafts = world.events.drafts
+    assert len(fast_drafts) == 1
+    assert fast_drafts[0].event_type == ClassicEventType.COMMAND_EXECUTED
+    assert fast_drafts[0].metadata["command_code"] == "LEVELING_FAST"
+    world.events.clear()
+
+    # 3. 埋め立て（浅瀬の法則＋周囲油田撤去が同一 action_id）
+    c_reclaim = OffsetCoord(2, 2)
+    c_sea_neighbor = OffsetCoord(1, 2)
+    sector.set_terrain(c_reclaim, "shallow")
+    sector.set_terrain(c_sea_neighbor, "sea")
+    sector.set_object(
+        MapObjectState(
+            object_id="oil-center",
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=2,
+            coord_y=2,
+            object_type="oil_field",
+        )
+    )
+    sector.set_object(
+        MapObjectState(
+            object_id="oil-side",
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=1,
+            coord_y=2,
+            object_type="oil_field",
+        )
+    )
+    sector.reservations = [make_reservation("r-reclaim", "RECLAIM", c_reclaim)]
+    execute_commands_stage(world, [sector.sector_id])
+    reclaim_drafts = world.events.drafts
+    assert [d.event_type for d in reclaim_drafts] == [
+        ClassicEventType.COMMAND_EXECUTED,
+        ClassicEventType.TERRAIN_CHANGE,
+    ]
+    assert reclaim_drafts[0].action_id == reclaim_drafts[1].action_id
+    assert reclaim_drafts[0].metadata["removed_object_id"] == "oil-center"
+    assert reclaim_drafts[0].metadata["removed_object_type"] == "oil_field"
+    assert reclaim_drafts[1].metadata["cause"] == TerrainChangeCause.SHALLOW_RULE
+    assert reclaim_drafts[1].metadata["coord"] == {"x": 1, "y": 2}
+    assert reclaim_drafts[1].metadata["before_terrain"] == "sea"
+    assert reclaim_drafts[1].metadata["after_terrain"] == "shallow"
+    assert reclaim_drafts[1].metadata["removed_object_id"] == "oil-side"
+    assert reclaim_drafts[1].metadata["removed_object_type"] == "oil_field"
+    world.events.clear()
+
+    # 4. 植林・農場（新規＆増築）・工場（新規）・採掘場（新規）
+    c_forest = OffsetCoord(0, 1)
+    c_farm = OffsetCoord(1, 1)
+    c_factory = OffsetCoord(2, 1)
+    c_mine = OffsetCoord(3, 1)
+    sector.set_terrain(c_mine, "mountain")
+    for code, coord, expected_type, init_scale in (
+        ("FOREST", c_forest, "woods", WOODS_INITIAL_SCALE),
+        ("FARM", c_farm, "farm", FARM_INITIAL_SCALE),
+        ("FACTORY", c_factory, "factory", FACTORY_INITIAL_SCALE),
+        ("MINE", c_mine, "mine", MINE_INITIAL_SCALE),
+    ):
+        sector.reservations = [make_reservation(f"r-{code}", code, coord)]
+        execute_commands_stage(world, [sector.sector_id])
+        facility_drafts = world.events.drafts
+        assert len(facility_drafts) == 1
+        draft = facility_drafts[0]
+        obj = sector.get_object(coord)
+        assert obj is not None
+        assert draft.event_type == ClassicEventType.COMMAND_EXECUTED
+        assert draft.metadata["object_id"] == obj.object_id
+        assert draft.metadata["object_type"] == expected_type
+        assert draft.metadata["coord"] == {"x": coord.x, "y": coord.y}
+        assert "before_scale" not in draft.metadata
+        assert draft.metadata["after_scale"] == init_scale
+        world.events.clear()
+
+    # 農場の増築
+    sector.reservations = [make_reservation("r-farm-up", "FARM", c_farm)]
+    execute_commands_stage(world, [sector.sector_id])
+    farm_up = world.events.drafts[0]
+    assert farm_up.metadata["before_scale"] == FARM_INITIAL_SCALE
+    assert farm_up.metadata["after_scale"] == FARM_INITIAL_SCALE + FARM_UPGRADE_STEP
+    world.events.clear()
+
+    # 5. 掘削（海で油田発見・変動コスト・同一 action_id・ctx.cost 復元）
+    oil_seed = find_seed_for_roll(5 * EXCAVATION_OIL_PERMILLE_PER_UNIT, should_hit=True)
+    oil_sector = make_sector(width=4, height=4, default_terrain="sea", funds=5000)
+    oil_world = make_world([oil_sector], global_turn=1, seed=oil_seed)
+    c_oil = OffsetCoord(0, 0)
+    oil_spec = get_command_spec("EXCAVATION")
+    assert oil_spec is not None
+    oil_ctx = make_command_context(
+        oil_world, oil_sector, "EXCAVATION", c_oil, params={"scale": 1000}
+    )
+    original_cost = oil_ctx.cost
+    with oil_world.events.action_scope():
+        execute_command(oil_spec, oil_ctx)
+    assert oil_ctx.cost == original_cost
+    oil_drafts = oil_world.events.drafts
+    assert [d.event_type for d in oil_drafts] == [
+        ClassicEventType.COMMAND_EXECUTED,
+        ClassicEventType.OIL_FIELD_DISCOVERED,
+    ]
+    assert oil_drafts[0].action_id == oil_drafts[1].action_id
+    assert oil_drafts[0].metadata["cost"] == 1000
+    assert oil_drafts[0].metadata["params"] == {"scale": 1000}
+    discovered = oil_sector.get_object(c_oil)
+    assert discovered is not None
+    assert oil_drafts[1].metadata["object_id"] == discovered.object_id
+    assert oil_drafts[1].metadata["object_type"] == "oil_field"
+    assert oil_drafts[1].metadata["coord"] == {"x": 0, "y": 0}
+
+    # 6. 食料輸出（FAST） & 誘致活動（NORMAL）
+    sector.reservations = [
+        make_reservation("r-export", "EXPORT_FOOD", params={"exportAmount": 20000}),
+        make_reservation("r-recruit", "RECRUIT"),
+    ]
+    execute_commands_stage(world, [sector.sector_id])
+    end_drafts = world.events.drafts
+    assert len(end_drafts) == 2
+    export_draft, recruit_draft = end_drafts
+    assert export_draft.event_type == ClassicEventType.COMMAND_EXECUTED
+    assert export_draft.metadata["export_amount"] == 20000
+    assert export_draft.metadata["funds_gained"] == 20
+    assert export_draft.metadata["params"] == {"exportAmount": 20000}
+    assert "coord" not in export_draft.metadata
+    assert recruit_draft.event_type == ClassicEventType.COMMAND_EXECUTED
+    assert recruit_draft.metadata["command_code"] == "RECRUIT"
+    assert export_draft.action_id != recruit_draft.action_id
+
+
+def test_command_skipped_events_cover_all_reasons_and_unknown_command() -> None:
+    """未登録・未対応・全 CheckReason のスキップイベントが発行されることを確認する。"""
+    sector = make_sector(width=4, height=4, funds=100, food=5000)
+    sector.set_terrain(OffsetCoord(0, 0), "sea")
+    sector.set_object(
+        MapObjectState(
+            object_id="woods-1",
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=1,
+            coord_y=0,
+            object_type="woods",
+            scale=100,
+        )
+    )
+    sector.set_object(
+        MapObjectState(
+            object_id="farm-max",
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=2,
+            coord_y=0,
+            object_type="farm",
+            scale=FARM_MAX_SCALE,
+        )
+    )
+    sector.reservations = [
+        make_reservation("u1", "UNKNOWN_CMD", OffsetCoord(0, 0)),
+        make_reservation("u2", "MISSILE_NORMAL", OffsetCoord(0, 0)),
+        make_reservation("u3", "RECRUIT"),
+        make_reservation("u4", "FARM", OffsetCoord(0, 0)),
+        make_reservation("u5", "FOREST", OffsetCoord(1, 0)),
+        make_reservation("u6", "FARM", OffsetCoord(2, 0)),
+        make_reservation("u7", "EXPORT_FOOD", params={"exportAmount": 10000}),
+        make_reservation("u8", "EXCAVATION", OffsetCoord(3, 0), params={"scale": 100}),
+    ]
+    world = make_world([sector])
+
+    execute_commands_stage(world, [sector.sector_id])
+
+    skipped = world.events.drafts
+    assert all(d.event_type == ClassicEventType.COMMAND_SKIPPED for d in skipped)
+    reasons = [d.metadata["reason"] for d in skipped]
+    assert reasons == [
+        str(CheckReason.UNSUPPORTED_COMMAND),
+        str(CheckReason.UNSUPPORTED_COMMAND),
+        str(CheckReason.INSUFFICIENT_FUNDS),
+        str(CheckReason.INVALID_TERRAIN),
+        str(CheckReason.INVALID_OBJECT),
+        str(CheckReason.MAX_SCALE_REACHED),
+        str(CheckReason.INSUFFICIENT_FOOD),
+        str(CheckReason.INVALID_PARAMS),
+    ]
+    assert skipped[0].metadata["coord"] == {"x": 0, "y": 0}
+    assert skipped[2].metadata["command_code"] == "RECRUIT"
+    assert "coord" not in skipped[2].metadata
+
+
+def test_fast_command_bundles_executions_and_interrupt_skip_in_same_action_id() -> None:
+    """FAST 連続消化と途中中断時のスキップが同一 action_id で束ねられることを確認する。"""
+    sector = make_sector(width=4, height=4, funds=250)
+    coord = OffsetCoord(0, 0)
+    sector.set_terrain(coord, "wasteland")
+    sector.reservations = [
+        make_reservation("fast-3", "LEVELING_FAST", coord, params={"stackCount": 3}),
+    ]
+    world = make_world([sector])
+
+    execute_commands_stage(world, [sector.sector_id])
+
+    drafts = world.events.drafts
+    assert [d.event_type for d in drafts] == [
+        ClassicEventType.COMMAND_EXECUTED,
+        ClassicEventType.COMMAND_EXECUTED,
+        ClassicEventType.COMMAND_SKIPPED,
+    ]
+    assert len({d.action_id for d in drafts}) == 1
+    assert drafts[2].metadata["reason"] == str(CheckReason.INSUFFICIENT_FUNDS)
+    assert sector.funds == 50

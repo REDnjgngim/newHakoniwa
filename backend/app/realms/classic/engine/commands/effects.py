@@ -8,8 +8,15 @@ from app.realms.classic.config import (
     PROBABILITY_DENOMINATOR,
     SHALLOW_LAW_MAX_SEA_NEIGHBORS,
 )
-from app.realms.classic.engine.commands.spec import CheckReason, CheckResult, CommandExecContext
+from app.realms.classic.engine.commands.spec import (
+    CheckReason,
+    CheckResult,
+    CommandExecContext,
+    emit_executed_event,
+)
 from app.realms.classic.engine.state import MapObjectState
+from app.realms.classic.logs.events import TerrainChangeCause
+from app.realms.classic.logs.formatter import emit_buried_treasure, emit_terrain_change
 from app.realms.classic.masters.definitions import NON_LAND_TERRAINS, TerrainType
 
 
@@ -17,16 +24,33 @@ def execute_leveling(ctx: CommandExecContext) -> None:
     """整地・地ならしの主効果（オブジェクト撤去＋平地化＋着弾痕解除）。"""
     if ctx.coord is None:
         return
-    ctx.sector.remove_object(ctx.coord)
+    before_terrain = ctx.sector.get_terrain(ctx.coord).type
+    removed = ctx.sector.remove_object(ctx.coord)
     ctx.sector.set_terrain(ctx.coord, TerrainType.PLAINS, has_impact_mark=False)
+    emit_executed_event(
+        ctx,
+        before_terrain=before_terrain,
+        after_terrain=TerrainType.PLAINS,
+        removed_object_id=removed.object_id if removed is not None else None,
+        removed_object_type=removed.object_type if removed is not None else None,
+    )
 
 
 def buried_treasure_effect(ctx: CommandExecContext) -> None:
     """整地の副次効果: 1%（10/1000）の確率で埋蔵金（100〜1,000 億円）を加算する。"""
     if ctx.world.rng.randint(1, PROBABILITY_DENOMINATOR) <= BURIED_TREASURE_PERMILLE:
-        ctx.sector.funds += ctx.world.rng.randint(
+        amount = ctx.world.rng.randint(
             BURIED_TREASURE_MIN_FUNDS,
             BURIED_TREASURE_MAX_FUNDS,
+        )
+        ctx.sector.funds += amount
+        emit_buried_treasure(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            command_code=ctx.reservation.command_code,
+            amount=amount,
+            coord=ctx.coord,
         )
 
 
@@ -34,12 +58,19 @@ def execute_reclaim(ctx: CommandExecContext) -> None:
     """埋め立ての主効果（海→浅瀬、浅瀬→荒地。対象マスの油田は撤去）。"""
     if ctx.coord is None:
         return
-    terrain_type = ctx.sector.get_terrain(ctx.coord).type
-    ctx.sector.remove_object(ctx.coord)
-    if terrain_type == TerrainType.SEA:
-        ctx.sector.set_terrain(ctx.coord, TerrainType.SHALLOW)
-    else:
-        ctx.sector.set_terrain(ctx.coord, TerrainType.WASTELAND)
+    before_terrain = ctx.sector.get_terrain(ctx.coord).type
+    removed = ctx.sector.remove_object(ctx.coord)
+    after_terrain = (
+        TerrainType.SHALLOW if before_terrain == TerrainType.SEA else TerrainType.WASTELAND
+    )
+    ctx.sector.set_terrain(ctx.coord, after_terrain)
+    emit_executed_event(
+        ctx,
+        before_terrain=before_terrain,
+        after_terrain=after_terrain,
+        removed_object_id=removed.object_id if removed is not None else None,
+        removed_object_type=removed.object_type if removed is not None else None,
+    )
 
 
 def shallow_law_effect(ctx: CommandExecContext) -> None:
@@ -57,8 +88,19 @@ def shallow_law_effect(ctx: CommandExecContext) -> None:
     if sea_or_shallow_count <= SHALLOW_LAW_MAX_SEA_NEIGHBORS:
         for neighbor in neighbors:
             if ctx.sector.get_terrain(neighbor).type == TerrainType.SEA:
-                ctx.sector.remove_object(neighbor)
+                removed = ctx.sector.remove_object(neighbor)
                 ctx.sector.set_terrain(neighbor, TerrainType.SHALLOW)
+                emit_terrain_change(
+                    ctx.world.events,
+                    sector_id=ctx.sector.sector_id,
+                    sector_name=ctx.sector.name,
+                    coord=neighbor,
+                    before_terrain=TerrainType.SEA,
+                    after_terrain=TerrainType.SHALLOW,
+                    cause=TerrainChangeCause.SHALLOW_RULE,
+                    removed_object_id=removed.object_id if removed is not None else None,
+                    removed_object_type=removed.object_type if removed is not None else None,
+                )
 
 
 def make_facility_check(
@@ -95,10 +137,24 @@ def make_facility_executor(
             return
         existing = ctx.sector.get_object(ctx.coord)
         if existing is None:
-            ctx.sector.set_object(
-                MapObjectState.create_surface(ctx.coord, object_type, scale=initial_scale)
+            created = MapObjectState.create_surface(ctx.coord, object_type, scale=initial_scale)
+            ctx.sector.set_object(created)
+            emit_executed_event(
+                ctx,
+                object_id=created.object_id,
+                object_type=created.object_type,
+                before_scale=None,
+                after_scale=created.scale,
             )
             return
-        existing.scale = min(max_scale, (existing.scale or 0) + upgrade_step)
+        before_scale = existing.scale or 0
+        existing.scale = min(max_scale, before_scale + upgrade_step)
+        emit_executed_event(
+            ctx,
+            object_id=existing.object_id,
+            object_type=existing.object_type,
+            before_scale=before_scale,
+            after_scale=existing.scale,
+        )
 
     return _execute

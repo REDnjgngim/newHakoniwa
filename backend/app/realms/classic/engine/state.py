@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import uuid4
 
+from app.core.events import EventCollector
 from app.core.hex import GridBounds, OffsetCoord
 from app.realms.classic.config import SURFACE_LAYER_ID
 from app.realms.classic.masters.cache import CachedCommandMaster
@@ -87,6 +88,7 @@ class SectorState:
     objects_by_coord: dict[tuple[int, int], MapObjectState] = field(default_factory=dict)
     reservations: list[ReservationState] = field(default_factory=list)
     attraction_active_this_turn: bool = False
+    name: str = ""
 
     def grid_bounds(self) -> GridBounds:
         """セクターのグリッド境界情報を返す。"""
@@ -166,3 +168,4 @@ class ClassicWorldState:
     sectors: dict[int, SectorState]
     command_masters: Mapping[str, CachedCommandMaster]
     rng: random.Random
+    events: EventCollector = field(default_factory=EventCollector)

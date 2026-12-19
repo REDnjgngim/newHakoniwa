@@ -2,6 +2,7 @@ from collections.abc import Sequence
 
 from app.core.hex import OffsetCoord
 from app.realms.classic.engine.commands import (
+    CheckReason,
     CommandExecContext,
     CommandSpec,
     evaluate_command,
@@ -9,6 +10,8 @@ from app.realms.classic.engine.commands import (
     get_command_spec,
 )
 from app.realms.classic.engine.state import ClassicWorldState, ReservationState, SectorState
+from app.realms.classic.logs.formatter import emit_command_skipped
+from app.realms.classic.masters.cache import CachedCommandMaster
 from app.realms.classic.masters.definitions import CommandType
 from app.realms.classic.types import CommandParamsMapping, is_strict_int
 
@@ -41,13 +44,35 @@ def _decrement_stack_count(reservation: ReservationState, current_stack: int) ->
     reservation.params = updated_params or None
 
 
+def _emit_skipped(
+    world: ClassicWorldState,
+    sector: SectorState,
+    reservation: ReservationState,
+    master: CachedCommandMaster | None,
+    coord: OffsetCoord | None,
+    reason: CheckReason | None,
+) -> None:
+    emit_command_skipped(
+        world.events,
+        sector_id=sector.sector_id,
+        sector_name=sector.name,
+        command_code=reservation.command_code,
+        reason=str(reason or CheckReason.INVALID_PARAMS),
+        command_name=master.name if master is not None else None,
+        command_type=str(master.command_type) if master is not None else None,
+        coord=coord,
+    )
+
+
 def _execute_normal_command(
     spec: CommandSpec,
     ctx: CommandExecContext,
     sector: SectorState,
+    master: CachedCommandMaster,
 ) -> bool:
     result = evaluate_command(spec, ctx)
     if not result.ok:
+        _emit_skipped(ctx.world, sector, ctx.reservation, master, ctx.coord, result.reason)
         sector.reservations.pop(0)
         return False
 
@@ -64,12 +89,14 @@ def _execute_fast_command(
     spec: CommandSpec,
     ctx: CommandExecContext,
     sector: SectorState,
+    master: CachedCommandMaster,
 ) -> None:
     # FAST コマンドは同一ターン内で連続消化する
     stack_count = _resolve_stack_count(ctx.reservation.params) if spec.is_stackable else 1
     for _ in range(stack_count):
         result = evaluate_command(spec, ctx)
         if not result.ok:
+            _emit_skipped(ctx.world, sector, ctx.reservation, master, ctx.coord, result.reason)
             break
         execute_command(spec, ctx)
 
@@ -81,29 +108,38 @@ def _execute_sector_commands(world: ClassicWorldState, sector: SectorState) -> N
         reservation = sector.reservations[0]
         master = world.command_masters.get(reservation.command_code)
         spec = get_command_spec(reservation.command_code)
-        if master is None or spec is None or not spec.is_supported:
-            sector.reservations.pop(0)
-            continue
-
         coord = (
             OffsetCoord(x=reservation.coord_x, y=reservation.coord_y)
             if reservation.coord_x is not None and reservation.coord_y is not None
             else None
         )
-        ctx = CommandExecContext(
-            world=world,
-            sector=sector,
-            reservation=reservation,
-            coord=coord,
-            cost=master.cost,
-        )
+        with world.events.action_scope():
+            if master is None or spec is None or not spec.is_supported:
+                _emit_skipped(
+                    world,
+                    sector,
+                    reservation,
+                    master,
+                    coord,
+                    CheckReason.UNSUPPORTED_COMMAND,
+                )
+                sector.reservations.pop(0)
+                continue
 
-        if master.command_type == CommandType.NORMAL:
-            if _execute_normal_command(spec, ctx, sector):
-                break
-            continue
+            ctx = CommandExecContext(
+                world=world,
+                sector=sector,
+                reservation=reservation,
+                coord=coord,
+                cost=master.cost,
+            )
 
-        _execute_fast_command(spec, ctx, sector)
+            if master.command_type == CommandType.NORMAL:
+                if _execute_normal_command(spec, ctx, sector, master):
+                    break
+                continue
+
+            _execute_fast_command(spec, ctx, sector, master)
 
 
 def execute_commands_stage(world: ClassicWorldState, sector_ids: Sequence[int]) -> None:
