@@ -1,11 +1,13 @@
 import random
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, undefer
 
 from app.core.engine import run_turn_cycle
+from app.core.events import EventSubscriber
 from app.realms.classic.config import SURFACE_LAYER_ID
 from app.realms.classic.engine.stages import build_classic_turn_pipeline
 from app.realms.classic.engine.state import (
@@ -15,6 +17,7 @@ from app.realms.classic.engine.state import (
     SectorState,
     TerrainCellState,
 )
+from app.realms.classic.logs.queries import save_turn_events
 from app.realms.classic.masters.cache import get_masters_snapshot
 from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.objects.queries import list_sectors_map_objects
@@ -118,6 +121,7 @@ def _load_turn_world_state(
     sectors_by_id: dict[int, SectorState] = {
         row.sector_id: SectorState(
             sector_id=row.sector_id,
+            name=row.name or "",
             map_width=row.map_width,
             map_height=row.map_height,
             is_torus=row.is_torus,
@@ -235,6 +239,7 @@ def _persist_turn_result(
     sector_rows: list[ClassicSector],
     world: ClassicWorldState,
     initial_surface_objects: dict[int, dict[str, ClassicMapObject]],
+    event_subscribers: Sequence[EventSubscriber] = (),
 ) -> None:
     period.global_turn = world.global_turn
     period.next_turn_at = world.next_turn_at
@@ -256,6 +261,13 @@ def _persist_turn_result(
 
     sector_ids = [row.sector_id for row in sector_rows]
     _replace_sector_reservations(db, sector_ids, world)
+    save_turn_events(
+        db,
+        global_turn=world.global_turn,
+        collector=world.events,
+        created_at=world.now,
+        subscribers=event_subscribers,
+    )
     db.flush()
 
 
@@ -266,6 +278,7 @@ def advance_period_turn(
     *,
     rng: random.Random | None = None,
     now: datetime | None = None,
+    event_subscribers: Sequence[EventSubscriber] = (),
 ) -> ClassicPeriod:
     """指定開催の全セクターを対象にターン処理を 1 回実行し、DB へ flush する。"""
     period = get_period_or_raise(db, realm_id, period_no)
@@ -280,5 +293,12 @@ def advance_period_turn(
     pipeline = build_classic_turn_pipeline()
     run_turn_cycle(pipeline, world, sector_ids)
 
-    _persist_turn_result(db, period, sector_rows, world, initial_surface_objects)
+    _persist_turn_result(
+        db,
+        period,
+        sector_rows,
+        world,
+        initial_surface_objects,
+        event_subscribers=event_subscribers,
+    )
     return period
