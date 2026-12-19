@@ -2,6 +2,7 @@ from sqlalchemy import JSON, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
+from app.realms.classic.types import CommandParams
 
 
 class ClassicCommandReservation(Base):
@@ -30,7 +31,7 @@ class ClassicCommandReservation(Base):
     )
     coord_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
     coord_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    params: Mapped[dict[str, bool | int | float | str] | None] = mapped_column(JSON, nullable=True)
+    params: Mapped[CommandParams | None] = mapped_column(JSON, nullable=True)
     summary_text: Mapped[str | None] = mapped_column(String(255), nullable=True)
     estimated_turn: Mapped[int] = mapped_column(Integer, nullable=False)
     estimated_funds_delta: Mapped[int] = mapped_column(Integer, nullable=False)

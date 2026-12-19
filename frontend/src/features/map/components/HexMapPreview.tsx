@@ -12,12 +12,17 @@ export function HexMapPreview({
     sector,
     selectedCoord,
     resolveTerrain,
+    resolveObject,
     settings,
     terrainImages,
+    objectImages,
     onSelect,
     sectorName,
 }: HexMapPreviewProps) {
-    const resolved = useMemo(() => resolveMapSettings({ settings, terrainImages }), [settings, terrainImages]);
+    const resolved = useMemo(
+        () => resolveMapSettings({ settings, terrainImages, objectImages }),
+        [settings, terrainImages, objectImages]
+    );
 
     return (
         <div
@@ -47,6 +52,7 @@ export function HexMapPreview({
                 sector={sector}
                 selectedCoord={selectedCoord}
                 resolveTerrain={resolveTerrain}
+                resolveObject={resolveObject}
                 settings={resolved}
                 onSelect={onSelect}
                 sectorName={sectorName}

@@ -4,12 +4,26 @@ import { HexMapPreview, type HexMapPreviewProps, type OnSelectTile } from './fea
 import { Inspector, InspectorFrame } from './shared';
 import { CommandReservationPanel } from './features/command-reservation';
 import { CommandInputPopupContainer } from './features/command-input-popup';
-import { useGameSessionDispatch, useGameSessionMasters, useSelectedCoordinate } from './features/game-session';
-import { createTerrainResolver } from './realms/classic';
+import {
+    useGameSessionDispatch,
+    useGameSessionHistoryStatus,
+    useGameSessionMasters,
+    useSelectedCoordinate,
+} from './features/game-session';
+import { CLASSIC_OBJECT_IMAGE_MAP, createTerrainResolver, resolveClassicObject } from './realms/classic';
 
-type ConnectedHexMapPreviewProps = Pick<HexMapPreviewProps, 'sector' | 'resolveTerrain' | 'sectorName'>;
+type ConnectedHexMapPreviewProps = Pick<
+    HexMapPreviewProps,
+    'sector' | 'resolveTerrain' | 'resolveObject' | 'objectImages' | 'sectorName'
+>;
 
-function ConnectedHexMapPreview({ sector, resolveTerrain, sectorName }: ConnectedHexMapPreviewProps) {
+function ConnectedHexMapPreview({
+    sector,
+    resolveTerrain,
+    resolveObject,
+    objectImages,
+    sectorName,
+}: ConnectedHexMapPreviewProps) {
     const selectedCoordinate = useSelectedCoordinate();
     const { selectTile } = useGameSessionDispatch();
     const handleSelect = useCallback<OnSelectTile>(
@@ -22,6 +36,8 @@ function ConnectedHexMapPreview({ sector, resolveTerrain, sectorName }: Connecte
             sector={sector}
             selectedCoord={selectedCoordinate}
             resolveTerrain={resolveTerrain}
+            resolveObject={resolveObject}
+            objectImages={objectImages}
             onSelect={handleSelect}
             sectorName={sectorName}
         />
@@ -30,6 +46,8 @@ function ConnectedHexMapPreview({ sector, resolveTerrain, sectorName }: Connecte
 
 export function App() {
     const { sectorTerrain, sectorStatus, periodState, terrainDefinitions } = useGameSessionMasters();
+    const { debugAdvanceTurn, debugReset } = useGameSessionDispatch();
+    const { isDirty, isDebugAdvancingTurn, isDebugResetting } = useGameSessionHistoryStatus();
     const resolveTerrain = useMemo(() => createTerrainResolver(terrainDefinitions), [terrainDefinitions]);
 
     return (
@@ -46,15 +64,28 @@ export function App() {
                         {/* セクターステータスバー: マップパネル内オーバーレイ */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
                             <div className="pointer-events-auto">
-                                <HeaderStatusBar status={sectorStatus} periodState={periodState} />
+                                <HeaderStatusBar
+                                    status={sectorStatus}
+                                    periodState={periodState}
+                                    onDebugAdvanceTurn={debugAdvanceTurn}
+                                    onDebugReset={debugReset}
+                                    isDirty={isDirty}
+                                    isDebugAdvancingTurn={isDebugAdvancingTurn}
+                                    isDebugResetting={isDebugResetting}
+                                />
                             </div>
                         </div>
                         <ConnectedHexMapPreview
                             sector={sectorTerrain}
                             resolveTerrain={resolveTerrain}
+                            resolveObject={resolveClassicObject}
+                            objectImages={CLASSIC_OBJECT_IMAGE_MAP}
                             sectorName={sectorStatus.name}
                         />
-                        <CommandInputPopupContainer resolveTerrain={resolveTerrain} />
+                        <CommandInputPopupContainer
+                            resolveTerrain={resolveTerrain}
+                            resolveObject={resolveClassicObject}
+                        />
                     </div>
                 </Inspector>
 
@@ -64,7 +95,7 @@ export function App() {
                     type="command-list"
                     className="contents md:block md:h-full md:min-h-0 md:w-100 md:shrink-0 md:self-stretch"
                 >
-                    <CommandReservationPanel />
+                    <CommandReservationPanel resolveObject={resolveClassicObject} />
                 </Inspector>
             </div>
         </InspectorFrame>

@@ -1,14 +1,16 @@
 from pydantic import ConfigDict, Field
 
-from app.core.api.schemas import CamelModel
+from app.core.api.schemas import CamelModel, CoordinateSchema
 from app.realms.classic.masters.definitions import CommandType
+from app.realms.classic.types import CommandParams
 
-
-class CoordinateSchema(CamelModel):
-    """マップ上のオフセット座標。"""
-
-    x: int
-    y: int
+__all__ = [
+    "CoordinateSchema",
+    "ReservationCommandInput",
+    "ReservationCommandSchema",
+    "SaveCommandsRequest",
+    "SaveCommandsResponse",
+]
 
 
 class ReservationCommandInput(CamelModel):
@@ -22,8 +24,7 @@ class ReservationCommandInput(CamelModel):
     summary_text: str | None = Field(default=None, max_length=255)
     estimated_turn: int
     estimated_funds_delta: int
-    # bool は int のサブクラスのため、先に bool を評価させて型が潰れるのを防ぐ
-    params: dict[str, bool | int | float | str] | None = None
+    params: CommandParams | None = None
 
 
 class ReservationCommandSchema(ReservationCommandInput):

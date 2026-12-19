@@ -18,7 +18,9 @@ describe('masters-api', () => {
             const payload = {
                 terrains: [{ terrainType: 'sea', name: '海' }],
                 layers: [{ id: 1, name: '地形', order: 0, category: 'terrain' }],
-                commands: [{ commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true }],
+                commands: [
+                    { commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true, cost: 5 },
+                ],
             };
             fetchMock.mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
 
@@ -40,7 +42,17 @@ describe('masters-api', () => {
                 {
                     terrains: [],
                     layers: [],
-                    commands: [{ commandCode: 'LEVELING', name: '整地', commandType: 'invalid', hasCoordinate: true }],
+                    commands: [
+                        { commandCode: 'LEVELING', name: '整地', commandType: 'invalid', hasCoordinate: true, cost: 5 },
+                    ],
+                },
+            ],
+            [
+                'command の cost 欠落',
+                {
+                    terrains: [],
+                    layers: [],
+                    commands: [{ commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true }],
                 },
             ],
             [

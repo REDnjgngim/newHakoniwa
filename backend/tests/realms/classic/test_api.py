@@ -113,6 +113,15 @@ def test_get_sector_map_returns_camel_case_and_ordered_layers(
     assert [layer["order"] for layer in layers] == sorted(layer["order"] for layer in layers)
     assert [layer["id"] for layer in layers] == [5, 10]
 
+    objects = body["objects"]
+    assert len(objects) == 7
+    first_town = next(obj for obj in objects if obj["coordinate"] == {"x": 2, "y": 2})
+    assert first_town["layerId"] == 10
+    assert first_town["objectType"] == "town"
+    assert first_town["scale"] == 12000
+    assert isinstance(first_town["id"], str)
+    assert "object_type" not in first_town
+
     missing_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999/map")
     assert missing_map.status_code == 404
     assert missing_map.json()["error"]["code"] == "NOT_FOUND"
@@ -392,13 +401,22 @@ def test_get_classic_masters_returns_200_and_404_for_unknown_realm(
     assert [layer["order"] for layer in layers] == [5, 10]
     assert layers[0] == {"id": 5, "name": "地下", "order": 5, "category": "underground"}
 
-    assert len(body["commands"]) == 10
+    assert len(body["commands"]) == 11
     recruit = next(cmd for cmd in body["commands"] if cmd["commandCode"] == "RECRUIT")
     assert recruit == {
         "commandCode": "RECRUIT",
         "name": "誘致活動",
         "commandType": "normal",
         "hasCoordinate": False,
+        "cost": 1000,
+    }
+    factory = next(cmd for cmd in body["commands"] if cmd["commandCode"] == "FACTORY")
+    assert factory == {
+        "commandCode": "FACTORY",
+        "name": "工場建設",
+        "commandType": "normal",
+        "hasCoordinate": True,
+        "cost": 100,
     }
 
     wrong_realm = seeded_client.get("/api/realms/9999/masters")

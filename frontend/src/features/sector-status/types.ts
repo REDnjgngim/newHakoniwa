@@ -20,5 +20,10 @@ export type SectorStatus = {
 export type HeaderStatusBarProps = {
     status: SectorStatus;
     periodState: PeriodState;
+    onDebugAdvanceTurn?: () => Promise<void>;
+    onDebugReset?: () => Promise<void>;
+    isDirty?: boolean;
+    isDebugAdvancingTurn?: boolean;
+    isDebugResetting?: boolean;
     className?: string;
 };

@@ -1,6 +1,8 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import type {
     Coordinate,
+    ObjectDisplay,
+    ObjectResolver,
     SectorData,
     TerrainCell,
     TerrainDisplay,
@@ -72,6 +74,7 @@ export type BuildTerrainCacheParams = {
     sector: SectorData;
     settings: ResolvedMapSettings;
     images: ReadonlyMap<string, HTMLImageElement>;
+    resolveObject?: ObjectResolver;
 };
 
 export type HoverGridConfig = {
@@ -152,8 +155,12 @@ export type HexMapPreviewProps = {
     selectedCoord: Coordinate | null;
     /** 地形の表示名・画像の解決方法（ルールから注入する） */
     resolveTerrain?: TerrainResolver;
+    /** オブジェクトの表示名・画像キーの解決方法（ルールから注入する） */
+    resolveObject?: ObjectResolver;
     settings?: MapSettingsInput;
     terrainImages?: TerrainImageMap;
+    /** オブジェクト画像キーと画像URLの対応表（プリロード対象） */
+    objectImages?: Record<string, string>;
     onSelect?: OnSelectTile;
     sectorName?: string;
 };
@@ -193,6 +200,7 @@ export type HoverCell = Coordinate;
 export type TerrainBubbleProps = {
     coord: Coordinate;
     terrain: TerrainDisplay;
+    objectDisplays?: readonly ObjectDisplay[];
     sectorName?: string;
     /** バブルアンカー位置（マスの中心スクリーン座標）。バブルはここから上方向へオフセットして表示する */
     anchorPosition: PopupPosition;
@@ -202,6 +210,7 @@ export type TerrainBubbleProps = {
 // ホバーバブルの表示対象（マス情報と、マス中心のスクリーン座標）
 export type TerrainBubbleTarget = {
     selection: MapSelection;
+    objectDisplays: ObjectDisplay[];
     anchor: PopupPosition;
 };
 
@@ -266,6 +275,8 @@ export type AnimationLoopController = {
 };
 export type UseTerrainBubbleParams = {
     terrainGrid: SectorData['terrainGrid'];
+    objects?: SectorData['objects'];
+    resolveObject?: ObjectResolver;
     viewRef: RefObject<ViewState>;
     baseTileSize: number;
     fadeOutDelayMs?: number;

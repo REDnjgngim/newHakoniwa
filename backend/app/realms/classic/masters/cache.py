@@ -40,6 +40,7 @@ class CachedCommandMaster:
     name: str
     command_type: CommandType
     has_coordinate: bool
+    cost: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +114,7 @@ class ClassicMastersCache:
                 name=row.name,
                 command_type=row.command_type,
                 has_coordinate=row.has_coordinate,
+                cost=row.cost,
             )
             for row in command_rows
         )

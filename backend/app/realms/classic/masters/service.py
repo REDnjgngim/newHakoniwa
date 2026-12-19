@@ -20,21 +20,14 @@ def get_masters(db: Session) -> ClassicMastersResponse:
             )
             for terrain in snapshot.terrains
         ],
-        layers=[
-            LayerMasterSchema(
-                id=layer.layer_id,
-                name=layer.name,
-                order=layer.display_order,
-                category=layer.category,
-            )
-            for layer in snapshot.layers
-        ],
+        layers=[LayerMasterSchema.from_cached(layer) for layer in snapshot.layers],
         commands=[
             CommandMasterSchema(
                 command_code=command.command_code,
                 name=command.name,
                 command_type=command.command_type,
                 has_coordinate=command.has_coordinate,
+                cost=command.cost,
             )
             for command in snapshot.commands
         ],

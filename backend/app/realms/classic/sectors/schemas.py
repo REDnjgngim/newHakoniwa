@@ -2,6 +2,7 @@ from pydantic import Field
 
 from app.core.api.schemas import CamelModel
 from app.realms.classic.masters.schemas import LayerMasterSchema
+from app.realms.classic.objects.schemas import MapObjectSchema
 from app.realms.classic.reservations.schemas import ReservationCommandSchema
 
 
@@ -19,7 +20,7 @@ class SectorMapResponse(CamelModel):
     map_width: int
     map_height: int
     terrain_grid: list[list[TerrainCellSchema]]
-    objects: list[dict[str, object]] = Field(default_factory=list)
+    objects: list[MapObjectSchema] = Field(default_factory=list)
     units: list[dict[str, object]] = Field(default_factory=list)
     layers: list[LayerMasterSchema] | None = None
 

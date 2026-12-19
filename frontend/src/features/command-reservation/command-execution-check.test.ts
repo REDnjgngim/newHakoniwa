@@ -28,8 +28,8 @@ const coordDef: CommandDefinition = {
     estimatedFundsDelta: 0,
 };
 
-const forestryDef: CommandDefinition = {
-    commandCode: 'FORESTRY',
+const forestDef: CommandDefinition = {
+    commandCode: 'FOREST',
     name: '植林',
     commandType: 'normal',
     hasCoordinate: true,
@@ -96,13 +96,13 @@ describe('canExecuteCommand', () => {
                 },
             ],
         };
-        expect(canExecuteCommand(forestryDef, sectorWithObj, { x: 1, y: 0 })).toEqual({
+        expect(canExecuteCommand(forestDef, sectorWithObj, { x: 1, y: 0 })).toEqual({
             ok: false,
             reason: 'オブジェクトが存在します',
         });
     });
 
     it('requiresNoObject が true でオブジェクトが存在しない場合は ok', () => {
-        expect(canExecuteCommand(forestryDef, baseSector, { x: 1, y: 0 })).toEqual({ ok: true });
+        expect(canExecuteCommand(forestDef, baseSector, { x: 1, y: 0 })).toEqual({ ok: true });
     });
 });

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { SectorData } from '@/shared';
 import { GameSessionProvider, useGameSessionActions, useGameSessionState } from '@/features/game-session';
 import { mockSectorStatus } from '@/features/sector-status/mocks/sector-status';
-import { getClassicTerrain } from '@/realms/classic';
+import { getClassicTerrain, resolveClassicObject } from '@/realms/classic';
 import { COMMAND_POPUP_EXIT_MS } from '../command-input-logic';
 import { CommandInputPopupContainer } from './CommandInputPopupContainer';
 
@@ -44,11 +44,11 @@ describe('CommandInputPopupContainer', () => {
         vi.useRealTimers();
     });
 
-    function renderWithSession() {
+    function renderWithSession(sector: SectorData = testSector) {
         return render(
-            <GameSessionProvider initialSector={testSector} initialSectorStatus={mockSectorStatus}>
+            <GameSessionProvider initialSector={sector} initialSectorStatus={mockSectorStatus}>
                 <SessionHarness />
-                <CommandInputPopupContainer resolveTerrain={getClassicTerrain} />
+                <CommandInputPopupContainer resolveTerrain={getClassicTerrain} resolveObject={resolveClassicObject} />
             </GameSessionProvider>
         );
     }
@@ -102,5 +102,23 @@ describe('CommandInputPopupContainer', () => {
         // 外枠は非表示に戻らず即座に表示状態を維持したまま中身が切り替わる
         expect(popup).toHaveClass('opacity-100', 'pointer-events-auto');
         expect(screen.getByText('(0,0) 海')).toBeInTheDocument();
+    });
+
+    it('選択座標にオブジェクトがある場合は最上位レイヤーのオブジェクト名・規模を表示する', () => {
+        const sectorWithObjects: SectorData = {
+            ...testSector,
+            objects: [
+                { id: 'obj-1', coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'oil_field' },
+                { id: 'obj-2', coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
+                { id: 'obj-3', coordinate: { x: 1, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
+            ],
+        };
+        renderWithSession(sectorWithObjects);
+
+        fireEvent.click(screen.getByRole('button', { name: 'select-1-0' }));
+        expect(screen.getByText('(1,0) 都市 (12,000人)')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'select-0-0' }));
+        expect(screen.getByText('(0,0) 海底油田')).toBeInTheDocument();
     });
 });

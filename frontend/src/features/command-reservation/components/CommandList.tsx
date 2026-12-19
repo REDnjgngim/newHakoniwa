@@ -1,7 +1,7 @@
 import { memo, useCallback, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { ReservationCommand } from '../types';
 import type { CommandDefinition } from '../command-definition-types';
-import type { SectorData, TerrainDefinition } from '@/shared/terrain-types';
+import type { ObjectResolver, SectorData, TerrainDefinition } from '@/shared/terrain-types';
 import type { SectorSearchOption } from './SectorSearchSelect';
 import { CommandListItem } from './CommandListItem';
 import { CommandDetailEditor } from './CommandDetailEditor';
@@ -14,6 +14,7 @@ export type CommandListProps = {
     terrain?: SectorData;
     commandDefinitions?: readonly CommandDefinition[];
     terrainDefinitions?: readonly TerrainDefinition[];
+    resolveObject?: ObjectResolver;
     expandedIds: Set<string>;
     focusedId: string | null;
     sectorOptions?: SectorSearchOption[];
@@ -42,6 +43,7 @@ type CommandListRowItemProps = {
     terrain?: SectorData;
     commandDefinitions?: readonly CommandDefinition[];
     terrainDefinitions?: readonly TerrainDefinition[];
+    resolveObject?: ObjectResolver;
     displayOrder: number;
     isExpanded: boolean;
     isFocused: boolean;
@@ -63,6 +65,7 @@ const CommandListRowItem = memo(function CommandListRowItem({
     terrain,
     commandDefinitions,
     terrainDefinitions,
+    resolveObject,
     displayOrder,
     isExpanded,
     isFocused,
@@ -117,10 +120,12 @@ const CommandListRowItem = memo(function CommandListRowItem({
                 onUpdate={(updated) => onUpdateCommand(cmd.id, updated)}
                 sectorOptions={sectorOptions}
                 commandDefinitions={commandDefinitions}
+                terrain={terrain}
                 terrainDefinitions={terrainDefinitions}
+                resolveObject={resolveObject}
             />
         ),
-        [sectorOptions, onUpdateCommand, commandDefinitions, terrainDefinitions]
+        [sectorOptions, onUpdateCommand, commandDefinitions, terrain, terrainDefinitions, resolveObject]
     );
 
     return (
@@ -135,6 +140,7 @@ const CommandListRowItem = memo(function CommandListRowItem({
                     command={command}
                     terrain={terrain}
                     terrainDefinitions={terrainDefinitions}
+                    resolveObject={resolveObject}
                     displayOrder={displayOrder}
                     isExpanded={isExpanded}
                     isFocused={isFocused}
@@ -153,6 +159,7 @@ export function CommandList({
     terrain,
     commandDefinitions,
     terrainDefinitions,
+    resolveObject,
     expandedIds,
     focusedId,
     sectorOptions,
@@ -230,6 +237,7 @@ export function CommandList({
                             command={item.command}
                             terrain={terrain}
                             terrainDefinitions={terrainDefinitions}
+                            resolveObject={resolveObject}
                             displayOrder={item.displayOrder}
                             isExpanded={false}
                             isFocused={false}
@@ -275,6 +283,7 @@ export function CommandList({
                                 terrain={terrain}
                                 commandDefinitions={commandDefinitions}
                                 terrainDefinitions={terrainDefinitions}
+                                resolveObject={resolveObject}
                                 displayOrder={index + 1}
                                 isExpanded={expandedIds.has(cmd.id)}
                                 isFocused={focusedId === cmd.id}

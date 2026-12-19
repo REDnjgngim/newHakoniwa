@@ -1,9 +1,18 @@
 import { requestJson } from '@/shared/api-client';
 import type { components } from '@/shared/api/generated/openapi';
 import { isCoordinate, isRecord } from '@/shared/api/api-guards';
-import type { LayerDefinition, MapObject, SectorData, TerrainCell, Unit } from '@/shared/terrain-types';
+import type { Coordinate, LayerDefinition, MapObject, SectorData, TerrainCell, Unit } from '@/shared/terrain-types';
 
 type SectorMapResponse = components['schemas']['SectorMapResponse'];
+
+type MapObjectApi = {
+    id: string;
+    coordinate: Coordinate;
+    layerId: number;
+    objectType: string;
+    scale?: number | null;
+    level?: number | null;
+};
 
 function isTerrainCellApi(value: unknown): value is { type: string; hasImpactMark?: boolean | null } {
     if (!isRecord(value)) return false;
@@ -23,15 +32,15 @@ function isLayerApi(value: unknown): value is { id: number; name: string; order:
     );
 }
 
-function isMapObject(value: unknown): value is MapObject {
+function isMapObject(value: unknown): value is MapObjectApi {
     if (!isRecord(value)) return false;
     return (
         typeof value.id === 'string' &&
         isCoordinate(value.coordinate) &&
         typeof value.layerId === 'number' &&
         typeof value.objectType === 'string' &&
-        (value.scale === undefined || typeof value.scale === 'number') &&
-        (value.level === undefined || typeof value.level === 'number')
+        (value.scale === undefined || value.scale === null || typeof value.scale === 'number') &&
+        (value.level === undefined || value.level === null || typeof value.level === 'number')
     );
 }
 
@@ -79,7 +88,21 @@ function toDomainSectorMap(apiMap: SectorMapResponse): SectorData {
         mapWidth: apiMap.mapWidth,
         mapHeight: apiMap.mapHeight,
         terrainGrid,
-        objects: (apiMap.objects ?? []).filter(isMapObject),
+        objects: (apiMap.objects ?? []).filter(isMapObject).map((obj) => {
+            const item: MapObject = {
+                id: obj.id,
+                coordinate: obj.coordinate,
+                layerId: obj.layerId,
+                objectType: obj.objectType,
+            };
+            if (typeof obj.scale === 'number') {
+                item.scale = obj.scale;
+            }
+            if (typeof obj.level === 'number') {
+                item.level = obj.level;
+            }
+            return item;
+        }),
         units: (apiMap.units ?? []).filter(isUnit),
     };
 

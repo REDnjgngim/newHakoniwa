@@ -42,6 +42,18 @@ export type MapObject = {
     level?: number;
 };
 
+/** UI 表示用に解決したオブジェクト情報 */
+export type ObjectDisplay = {
+    imageKey: string;
+    name: string;
+    image?: string;
+    scaleText?: string;
+    shortLabel: string;
+};
+
+/** マップオブジェクトから表示用のオブジェクト情報を解決するリゾルバ（ルールごとに注入する） */
+export type ObjectResolver = (obj: MapObject) => ObjectDisplay | undefined;
+
 export type Unit = {
     id: string;
     coordinate: Coordinate;

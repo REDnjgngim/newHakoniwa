@@ -64,7 +64,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
         estimatedTurn: 0,
         estimatedFundsDelta: 0,
     },
-    FORESTRY: {
+    FOREST: {
         cost: 50,
         allowedTerrains: ['plains'],
         requiresNoObject: true,
@@ -76,6 +76,15 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
         cost: 20,
         allowedTerrains: ['plains'],
         allowedObjects: [CLASSIC_OBJECT_TYPES.FARM],
+        requiresNoObject: false,
+        parameterSchemas: [],
+        estimatedTurn: 0,
+        estimatedFundsDelta: 0,
+    },
+    FACTORY: {
+        cost: 100,
+        allowedTerrains: ['plains'],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.FACTORY],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
@@ -122,8 +131,6 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
                 label: '回数',
                 min: 1,
                 max: 99,
-                scale: 1000,
-                unit: '億円',
             },
         ],
         estimatedTurn: 0,
@@ -149,16 +156,17 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
 };
 
 const DEFAULT_COMMAND_MASTERS: readonly CommandMasterDto[] = [
-    { commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'LEVELING_FAST', name: '地ならし', commandType: 'fast', hasCoordinate: true },
-    { commandCode: 'RECLAIM', name: '埋め立て', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'EXCAVATION', name: '掘削', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'FORESTRY', name: '植林', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'FARM', name: '農場整備', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'MINE', name: '採掘場整備', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'MISSILE_NORMAL', name: '通常ミサイル', commandType: 'normal', hasCoordinate: true },
-    { commandCode: 'RECRUIT', name: '誘致活動', commandType: 'normal', hasCoordinate: false },
-    { commandCode: 'EXPORT_FOOD', name: '食料輸出', commandType: 'fast', hasCoordinate: false },
+    { commandCode: 'LEVELING', name: '整地', commandType: 'normal', hasCoordinate: true, cost: 5 },
+    { commandCode: 'LEVELING_FAST', name: '地ならし', commandType: 'fast', hasCoordinate: true, cost: 100 },
+    { commandCode: 'RECLAIM', name: '埋め立て', commandType: 'normal', hasCoordinate: true, cost: 150 },
+    { commandCode: 'EXCAVATION', name: '掘削', commandType: 'normal', hasCoordinate: true, cost: 200 },
+    { commandCode: 'FOREST', name: '植林', commandType: 'normal', hasCoordinate: true, cost: 50 },
+    { commandCode: 'FARM', name: '農場整備', commandType: 'normal', hasCoordinate: true, cost: 20 },
+    { commandCode: 'FACTORY', name: '工場建設', commandType: 'normal', hasCoordinate: true, cost: 100 },
+    { commandCode: 'MINE', name: '採掘場整備', commandType: 'normal', hasCoordinate: true, cost: 300 },
+    { commandCode: 'MISSILE_NORMAL', name: '通常ミサイル', commandType: 'normal', hasCoordinate: true, cost: 20 },
+    { commandCode: 'RECRUIT', name: '誘致活動', commandType: 'normal', hasCoordinate: false, cost: 1000 },
+    { commandCode: 'EXPORT_FOOD', name: '食料輸出', commandType: 'fast', hasCoordinate: false, cost: 0 },
 ];
 
 /** サーバー配信のコマンドマスタとフロント専有の UI メタ情報を結合する */
@@ -170,7 +178,7 @@ export function mergeCommandMasters(masters: readonly CommandMasterDto[]): Comma
             name: master.name,
             commandType: master.commandType,
             hasCoordinate: master.hasCoordinate,
-            cost: uiMeta.cost,
+            cost: master.cost,
             ...(uiMeta.allowedTerrains !== undefined ? { allowedTerrains: uiMeta.allowedTerrains } : {}),
             ...(uiMeta.allowedObjects !== undefined ? { allowedObjects: uiMeta.allowedObjects } : {}),
             requiresNoObject: uiMeta.requiresNoObject ?? false,

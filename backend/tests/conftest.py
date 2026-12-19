@@ -13,8 +13,24 @@ from app.main import app
 from app.realms.classic.masters.cache import reset_masters_cache
 from app.realms.classic.seed import seed_classic
 from app.realms.registry import register_all_realm_models
+from tests.iocp_event_loop import (
+    install_iocp_event_loop,
+    uninstall_iocp_event_loop,
+)
 
 register_all_realm_models()
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Windows サンドボックスで TestClient が socketpair 待ちでハングしないよう設定する。"""
+    del config
+    install_iocp_event_loop()
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """テストセッション終了時にイベントループ生成関数を元の状態へ復元する。"""
+    del config
+    uninstall_iocp_event_loop()
 
 
 @pytest.fixture(autouse=True)

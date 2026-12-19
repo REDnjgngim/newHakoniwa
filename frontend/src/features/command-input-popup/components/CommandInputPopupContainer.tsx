@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { getTerrainCellAt, resolveTerrainDisplay, usePresence } from '@/shared';
+import { getTerrainCellAt, resolveObjectsAt, resolveTerrainDisplay, usePresence } from '@/shared';
 import { useGameSessionDispatch, useGameSessionMasters, useSelectedCoordinate } from '@/features/game-session';
 import { buildReservationCommandFromDefinition, type CommandDefinition } from '@/features/command-reservation';
 import { COMMAND_POPUP_EXIT_MS } from '../command-input-logic';
@@ -8,7 +8,7 @@ import type { CommandInputPopupContainerProps, CommandInputTarget } from '../typ
 
 const POPUP_PRESENCE_KEY = 'command-input-popup';
 
-export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopupContainerProps) {
+export function CommandInputPopupContainer({ resolveTerrain, resolveObject }: CommandInputPopupContainerProps) {
     const selectedCoordinate = useSelectedCoordinate();
     const { sectorTerrain, sectorStatus } = useGameSessionMasters();
     const { addCommand, selectTile } = useGameSessionDispatch();
@@ -17,8 +17,10 @@ export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopup
     const target = useMemo<CommandInputTarget | null>(() => {
         if (!selectedCoordinate) return null;
         const cell = getTerrainCellAt(sectorTerrain, selectedCoordinate);
-        return cell ? { coord: selectedCoordinate, cell } : null;
-    }, [selectedCoordinate, sectorTerrain]);
+        if (!cell) return null;
+        const objectDisplays = resolveObjectsAt(sectorTerrain.objects, selectedCoordinate, resolveObject);
+        return { coord: selectedCoordinate, cell, objectDisplays };
+    }, [selectedCoordinate, sectorTerrain, resolveObject]);
 
     // 開いている間の別マス選択では外枠をフェードし直さないよう、存在キーを固定にする
     const presence = usePresence(target, {
@@ -44,6 +46,7 @@ export function CommandInputPopupContainer({ resolveTerrain }: CommandInputPopup
             key={presence.key}
             coord={presence.item.coord}
             terrain={resolveTerrainDisplay(presence.item.cell.type, resolveTerrain)}
+            objectDisplays={presence.item.objectDisplays}
             sectorName={sectorStatus.name}
             visible={presence.visible}
             onClose={handleClose}

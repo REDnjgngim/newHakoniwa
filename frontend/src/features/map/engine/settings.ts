@@ -83,7 +83,9 @@ export const BOUNDARY_LINE_SETTINGS: BoundaryLineConfig = {
 
 // 注入された部分設定を既定値とマージし、描画側が参照する設定一式を解決する
 // （汎用のdeep mergeは型安全性が落ちるため、階層ごとに明示してマージする）
-export function resolveMapSettings(props: Pick<HexMapPreviewProps, 'settings' | 'terrainImages'>): ResolvedMapSettings {
+export function resolveMapSettings(
+    props: Pick<HexMapPreviewProps, 'settings' | 'terrainImages' | 'objectImages'>
+): ResolvedMapSettings {
     const input: MapSettingsInput | undefined = props.settings;
     const defaults = MAP_VIEW_SETTINGS;
 
@@ -97,7 +99,7 @@ export function resolveMapSettings(props: Pick<HexMapPreviewProps, 'settings' | 
     // 注入値の組み合わせで初期倍率が範囲外になっても、必ず上下限内に収める
     view.initialScale = clamp(view.initialScale, view.minScale, view.maxScale);
 
-    const images: TerrainImageMap = { ...TERRAIN_IMAGE_MAP, ...props.terrainImages };
+    const images: TerrainImageMap = { ...TERRAIN_IMAGE_MAP, ...props.terrainImages, ...props.objectImages };
 
     return {
         view,

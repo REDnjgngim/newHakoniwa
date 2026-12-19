@@ -95,4 +95,121 @@ describe('HeaderStatusBar', () => {
         expect(screen.getByText('Turn 5 (0:45:09)')).toBeInTheDocument();
         parseSpy.mockRestore();
     });
+
+    it('onDebugAdvanceTurn 未指定時は +1 Turn ボタンを表示しない', () => {
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
+        expect(screen.queryByRole('button', { name: '+1 Turn' })).toBeNull();
+    });
+
+    it('onDebugAdvanceTurn 指定時は +1 Turn ボタンを表示し、クリックで折りたたみと干渉せず実行する', () => {
+        const onDebugAdvanceTurn = vi.fn<() => Promise<void>>(() => Promise.resolve());
+        render(<HeaderStatusBar status={status} periodState={periodState} onDebugAdvanceTurn={onDebugAdvanceTurn} />);
+
+        const debugButton = screen.getByRole('button', { name: '+1 Turn' });
+        const statusBox = screen.getByRole('button', { name: '詳細を開く' });
+        expect(statusBox.getAttribute('aria-expanded')).toBe('false');
+
+        fireEvent.click(debugButton);
+
+        expect(onDebugAdvanceTurn).toHaveBeenCalledTimes(1);
+        expect(statusBox.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('isDebugAdvancingTurn が true のときは +1 Turn ボタンを無効化する', () => {
+        const onDebugAdvanceTurn = vi.fn<() => Promise<void>>(() => Promise.resolve());
+        render(
+            <HeaderStatusBar
+                status={status}
+                periodState={periodState}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+                isDebugAdvancingTurn={true}
+            />
+        );
+
+        const debugButton = screen.getByRole('button', { name: '+1 Turn' });
+        expect(debugButton).toBeDisabled();
+        fireEvent.click(debugButton);
+        expect(onDebugAdvanceTurn).not.toHaveBeenCalled();
+    });
+
+    it('isDirty が true のときは確認ダイアログでキャンセルすると実行せず、OK すると実行する', () => {
+        const onDebugAdvanceTurn = vi.fn<() => Promise<void>>(() => Promise.resolve());
+        const confirmSpy = vi.spyOn(window, 'confirm');
+
+        render(
+            <HeaderStatusBar
+                status={status}
+                periodState={periodState}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+                isDirty={true}
+            />
+        );
+
+        const debugButton = screen.getByRole('button', { name: '+1 Turn' });
+
+        confirmSpy.mockReturnValueOnce(false);
+        fireEvent.click(debugButton);
+        expect(confirmSpy).toHaveBeenCalledWith('未保存のコマンド予約があります。破棄してターンを進めますか？');
+        expect(onDebugAdvanceTurn).not.toHaveBeenCalled();
+
+        confirmSpy.mockReturnValueOnce(true);
+        fireEvent.click(debugButton);
+        expect(confirmSpy).toHaveBeenCalledTimes(2);
+        expect(onDebugAdvanceTurn).toHaveBeenCalledTimes(1);
+
+        confirmSpy.mockRestore();
+    });
+
+    it('onDebugReset 未指定時は Reset ボタンを表示しない', () => {
+        render(<HeaderStatusBar status={status} periodState={periodState} />);
+        expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+    });
+
+    it('onDebugReset 指定時は Reset ボタンを表示し、確認ダイアログ OK で折りたたみと干渉せず実行する', () => {
+        const onDebugReset = vi.fn<() => Promise<void>>(() => Promise.resolve());
+        const confirmSpy = vi.spyOn(window, 'confirm');
+
+        render(<HeaderStatusBar status={status} periodState={periodState} onDebugReset={onDebugReset} />);
+
+        const resetButton = screen.getByRole('button', { name: 'Reset' });
+        const statusBox = screen.getByRole('button', { name: '詳細を開く' });
+
+        confirmSpy.mockReturnValueOnce(false);
+        fireEvent.click(resetButton);
+        expect(confirmSpy).toHaveBeenCalledWith('島とターンを初期状態へリセットしますか？');
+        expect(onDebugReset).not.toHaveBeenCalled();
+        expect(statusBox.getAttribute('aria-expanded')).toBe('false');
+
+        confirmSpy.mockReturnValueOnce(true);
+        fireEvent.click(resetButton);
+        expect(onDebugReset).toHaveBeenCalledTimes(1);
+        expect(statusBox.getAttribute('aria-expanded')).toBe('false');
+
+        confirmSpy.mockRestore();
+    });
+
+    it('isDebugResetting が true のときは +1 Turn と Reset ボタンの両方を無効化する', () => {
+        const onDebugAdvanceTurn = vi.fn<() => Promise<void>>(() => Promise.resolve());
+        const onDebugReset = vi.fn<() => Promise<void>>(() => Promise.resolve());
+
+        render(
+            <HeaderStatusBar
+                status={status}
+                periodState={periodState}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+                onDebugReset={onDebugReset}
+                isDebugResetting={true}
+            />
+        );
+
+        const advanceButton = screen.getByRole('button', { name: '+1 Turn' });
+        const resetButton = screen.getByRole('button', { name: 'Reset' });
+        expect(advanceButton).toBeDisabled();
+        expect(resetButton).toBeDisabled();
+
+        fireEvent.click(advanceButton);
+        fireEvent.click(resetButton);
+        expect(onDebugAdvanceTurn).not.toHaveBeenCalled();
+        expect(onDebugReset).not.toHaveBeenCalled();
+    });
 });

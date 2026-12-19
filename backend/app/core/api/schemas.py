@@ -14,6 +14,13 @@ class CamelModel(BaseModel):
     )
 
 
+class CoordinateSchema(CamelModel):
+    """マップ上のオフセット座標。"""
+
+    x: int
+    y: int
+
+
 class ErrorDetailSchema(CamelModel):
     """エラー詳細情報。"""
 
