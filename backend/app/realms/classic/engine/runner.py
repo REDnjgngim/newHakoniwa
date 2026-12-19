@@ -6,7 +6,6 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, undefer
 
 from app.core.engine import run_turn_cycle
-from app.core.errors import NotFoundError
 from app.realms.classic.config import SURFACE_LAYER_ID
 from app.realms.classic.engine.stages import build_classic_turn_pipeline
 from app.realms.classic.engine.state import (
@@ -20,6 +19,7 @@ from app.realms.classic.masters.cache import get_masters_snapshot
 from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.objects.queries import list_sectors_map_objects
 from app.realms.classic.periods.models import ClassicPeriod
+from app.realms.classic.periods.queries import get_period_or_raise
 from app.realms.classic.reservations.models import ClassicCommandReservation
 from app.realms.classic.sectors.models import ClassicSector
 
@@ -51,24 +51,13 @@ def _serialize_terrain_grid(grid: list[list[TerrainCellState]]) -> list[list[dic
     ]
 
 
-def advance_period_turn(
+def _load_turn_world_state(
     db: Session,
-    realm_id: int,
-    period_no: int,
+    period: ClassicPeriod,
     *,
-    rng: random.Random | None = None,
-    now: datetime | None = None,
-) -> ClassicPeriod:
-    """指定開催の全セクターを対象にターン処理を 1 回実行し、DB へ flush する。"""
-    period = db.scalar(
-        select(ClassicPeriod).where(
-            ClassicPeriod.realm_id == realm_id,
-            ClassicPeriod.period_no == period_no,
-        )
-    )
-    if period is None:
-        raise NotFoundError("指定された開催が見つかりません")
-
+    rng: random.Random | None,
+    now: datetime | None,
+) -> tuple[ClassicWorldState, list[ClassicSector], dict[int, dict[str, ClassicMapObject]]]:
     sector_rows = list(
         db.scalars(
             select(ClassicSector)
@@ -157,13 +146,15 @@ def advance_period_turn(
         command_masters=masters_snapshot.commands_by_code,
         rng=rng or random.Random(),
     )
+    return world, sector_rows, initial_surface_objects
 
-    pipeline = build_classic_turn_pipeline()
-    run_turn_cycle(pipeline, world, sector_ids)
 
-    period.global_turn = world.global_turn
-    period.next_turn_at = world.next_turn_at
-
+def _sync_surface_objects(
+    db: Session,
+    sector_rows: list[ClassicSector],
+    world: ClassicWorldState,
+    initial_surface_objects: dict[int, dict[str, ClassicMapObject]],
+) -> None:
     # ユニーク制約衝突を防ぐため、削除対象の地表オブジェクトを先に一括削除・flush する
     deleted_objects: list[ClassicMapObject] = []
     for sector_row in sector_rows:
@@ -181,17 +172,6 @@ def advance_period_turn(
 
     for sector_row in sector_rows:
         state = world.sectors[sector_row.sector_id]
-        sector_row.rank = state.rank
-        sector_row.population = state.population
-        sector_row.funds = state.funds
-        sector_row.food = state.food
-        sector_row.area = state.area
-        sector_row.farm = state.farm
-        sector_row.factory = state.factory
-        sector_row.mine = state.mine
-        sector_row.unemployed = state.unemployed
-        sector_row.terrain_grid = _serialize_terrain_grid(state.terrain_grid)
-
         initial_by_id = initial_surface_objects[sector_row.sector_id]
         for obj_state in state.objects_by_coord.values():
             existing = initial_by_id.get(obj_state.object_id)
@@ -216,31 +196,89 @@ def advance_period_turn(
                     )
                 )
 
-    if sector_ids:
-        db.execute(
-            delete(ClassicCommandReservation).where(
-                ClassicCommandReservation.sector_id.in_(sector_ids)
-            )
-        )
-        db.flush()
 
-        for sector_id in sector_ids:
-            state = world.sectors[sector_id]
-            for position, res in enumerate(state.reservations):
-                db.add(
-                    ClassicCommandReservation(
-                        sector_id=sector_id,
-                        position=position,
-                        command_uid=res.command_uid,
-                        command_code=res.command_code,
-                        coord_x=res.coord_x,
-                        coord_y=res.coord_y,
-                        params=res.params if res.params else None,
-                        summary_text=res.summary_text,
-                        estimated_turn=res.estimated_turn,
-                        estimated_funds_delta=res.estimated_funds_delta,
-                    )
-                )
+def _replace_sector_reservations(
+    db: Session,
+    sector_ids: list[int],
+    world: ClassicWorldState,
+) -> None:
+    if not sector_ids:
+        return
 
+    db.execute(
+        delete(ClassicCommandReservation).where(ClassicCommandReservation.sector_id.in_(sector_ids))
+    )
     db.flush()
+
+    for sector_id in sector_ids:
+        state = world.sectors[sector_id]
+        for position, res in enumerate(state.reservations):
+            db.add(
+                ClassicCommandReservation(
+                    sector_id=sector_id,
+                    position=position,
+                    command_uid=res.command_uid,
+                    command_code=res.command_code,
+                    coord_x=res.coord_x,
+                    coord_y=res.coord_y,
+                    params=res.params if res.params else None,
+                    summary_text=res.summary_text,
+                    estimated_turn=res.estimated_turn,
+                    estimated_funds_delta=res.estimated_funds_delta,
+                )
+            )
+
+
+def _persist_turn_result(
+    db: Session,
+    period: ClassicPeriod,
+    sector_rows: list[ClassicSector],
+    world: ClassicWorldState,
+    initial_surface_objects: dict[int, dict[str, ClassicMapObject]],
+) -> None:
+    period.global_turn = world.global_turn
+    period.next_turn_at = world.next_turn_at
+
+    _sync_surface_objects(db, sector_rows, world, initial_surface_objects)
+
+    for sector_row in sector_rows:
+        state = world.sectors[sector_row.sector_id]
+        sector_row.rank = state.rank
+        sector_row.population = state.population
+        sector_row.funds = state.funds
+        sector_row.food = state.food
+        sector_row.area = state.area
+        sector_row.farm = state.farm
+        sector_row.factory = state.factory
+        sector_row.mine = state.mine
+        sector_row.unemployed = state.unemployed
+        sector_row.terrain_grid = _serialize_terrain_grid(state.terrain_grid)
+
+    sector_ids = [row.sector_id for row in sector_rows]
+    _replace_sector_reservations(db, sector_ids, world)
+    db.flush()
+
+
+def advance_period_turn(
+    db: Session,
+    realm_id: int,
+    period_no: int,
+    *,
+    rng: random.Random | None = None,
+    now: datetime | None = None,
+) -> ClassicPeriod:
+    """指定開催の全セクターを対象にターン処理を 1 回実行し、DB へ flush する。"""
+    period = get_period_or_raise(db, realm_id, period_no)
+    world, sector_rows, initial_surface_objects = _load_turn_world_state(
+        db,
+        period,
+        rng=rng,
+        now=now,
+    )
+    sector_ids = [row.sector_id for row in sector_rows]
+
+    pipeline = build_classic_turn_pipeline()
+    run_turn_cycle(pipeline, world, sector_ids)
+
+    _persist_turn_result(db, period, sector_rows, world, initial_surface_objects)
     return period

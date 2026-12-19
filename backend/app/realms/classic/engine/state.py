@@ -2,9 +2,13 @@ import random
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import uuid4
 
 from app.core.hex import GridBounds, OffsetCoord
+from app.realms.classic.config import SURFACE_LAYER_ID
 from app.realms.classic.masters.cache import CachedCommandMaster
+from app.realms.classic.masters.definitions import NON_LAND_TERRAINS, ObjectType
+from app.realms.classic.types import CommandParams
 
 
 @dataclass(slots=True)
@@ -27,6 +31,26 @@ class MapObjectState:
     scale: int | None = None
     level: int | None = None
 
+    @classmethod
+    def create_surface(
+        cls,
+        coord: OffsetCoord,
+        object_type: ObjectType | str,
+        *,
+        scale: int | None = None,
+        level: int | None = None,
+    ) -> "MapObjectState":
+        """地表レイヤー上に新しいマップオブジェクト状態を生成する。"""
+        return cls(
+            object_id=str(uuid4()),
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=coord.x,
+            coord_y=coord.y,
+            object_type=str(object_type),
+            scale=scale,
+            level=level,
+        )
+
 
 @dataclass(slots=True)
 class ReservationState:
@@ -36,7 +60,7 @@ class ReservationState:
     command_code: str
     coord_x: int | None
     coord_y: int | None
-    params: dict[str, bool | int | float | str] | None
+    params: CommandParams | None
     summary_text: str | None
     estimated_turn: int
     estimated_funds_delta: int
@@ -108,7 +132,7 @@ class SectorState:
     def recalculate_stats(self) -> None:
         """現在の地形とオブジェクトから面積・人口・各職場規模・失業人数を再集計する。"""
         self.area = sum(
-            1 for row in self.terrain_grid for cell in row if cell.type not in ("sea", "shallow")
+            1 for row in self.terrain_grid for cell in row if cell.type not in NON_LAND_TERRAINS
         )
         population = 0
         farm = 0
@@ -116,13 +140,13 @@ class SectorState:
         mine = 0
         for obj in self.objects_by_coord.values():
             scale = obj.scale or 0
-            if obj.object_type == "town":
+            if obj.object_type == ObjectType.TOWN:
                 population += scale
-            elif obj.object_type == "farm":
+            elif obj.object_type == ObjectType.FARM:
                 farm += scale
-            elif obj.object_type == "factory":
+            elif obj.object_type == ObjectType.FACTORY:
                 factory += scale
-            elif obj.object_type == "mine":
+            elif obj.object_type == ObjectType.MINE:
                 mine += scale
 
         self.population = population
