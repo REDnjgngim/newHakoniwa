@@ -3,3 +3,4 @@ node_modules
 .cursor/
 document/
 AGENTS.md
+runsv.ps1
