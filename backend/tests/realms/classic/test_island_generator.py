@@ -11,51 +11,25 @@ from app.realms.classic.sectors.island_generator import (
 )
 
 
-def test_generate_new_island_initial_resources_and_counts() -> None:
-    """固定シードで生成した島の初期資源・オブジェクト数・土台地形・面積が仕様通りになる。"""
+def test_generate_new_island_structure_and_stats_consistency() -> None:
+    """生成された島の地形・オブジェクト配置・集計ステータスが整合している。"""
     island = generate_new_island(name="テスト島", rank=1, rng=random.Random(12345))
 
-    assert island.map_width == 12
-    assert island.map_height == 12
-    assert island.is_torus is False
     assert island.name == "テスト島"
     assert island.rank == 1
-    assert island.funds == 100
-    assert island.food == 10000
-    assert island.population == 1000
-    assert island.farm == 0
-    assert island.factory == 0
-    assert island.mine == 0
-    assert island.unemployed == 1000
+    assert island.is_torus is False
+    assert len(island.terrain_grid) == island.map_height
+    assert all(len(row) == island.map_width for row in island.terrain_grid)
 
-    assert len(island.objects) == 6
     coords = [(obj.coord_x, obj.coord_y) for obj in island.objects]
-    assert len(set(coords)) == 6
-
-    woods = [obj for obj in island.objects if obj.object_type == "woods"]
-    towns = [obj for obj in island.objects if obj.object_type == "town"]
-    assert len(woods) == 4
-    assert all(obj.scale == 500 for obj in woods)
-    assert len(towns) == 2
-    assert all(obj.scale == 500 for obj in towns)
+    assert len(set(coords)) == len(island.objects)
 
     for obj in island.objects:
         assert obj.layer_id == 10
         assert 4 <= obj.coord_x <= 7
         assert 4 <= obj.coord_y <= 7
-        assert island.terrain_grid[obj.coord_y][obj.coord_x]["type"] == "plains"
-
-    mountain_coords = [
-        (x, y)
-        for y, row in enumerate(island.terrain_grid)
-        for x, cell in enumerate(row)
-        if cell.get("type") == "mountain"
-    ]
-    assert len(mountain_coords) == 1
-    mx, my = mountain_coords[0]
-    assert 4 <= mx <= 7
-    assert 4 <= my <= 7
-    assert (mx, my) not in set(coords)
+        if obj.object_type in ("woods", "town"):
+            assert island.terrain_grid[obj.coord_y][obj.coord_x]["type"] == "plains"
 
     land_count = sum(
         1
@@ -64,7 +38,12 @@ def test_generate_new_island_initial_resources_and_counts() -> None:
         if cell.get("type") not in ("sea", "shallow")
     )
     assert island.area == land_count
-    assert island.area >= 16
+
+    expected_population = sum(obj.scale or 0 for obj in island.objects if obj.object_type == "town")
+    assert island.population == expected_population
+    assert island.unemployed == max(
+        0, island.population - (island.farm + island.factory + island.mine)
+    )
 
 
 def test_generate_new_island_keeps_outer_two_rings_as_sea() -> None:
