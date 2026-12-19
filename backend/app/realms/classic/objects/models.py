@@ -2,6 +2,7 @@ from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
+from app.realms.classic.config import SURFACE_LAYER_ID
 
 
 class ClassicMapObject(Base):
@@ -24,7 +25,7 @@ class ClassicMapObject(Base):
         ForeignKey("classic_sectors.sector_id", ondelete="CASCADE"),
         nullable=False,
     )
-    layer_id: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    layer_id: Mapped[int] = mapped_column(Integer, nullable=False, default=SURFACE_LAYER_ID)
     coord_x: Mapped[int] = mapped_column(Integer, nullable=False)
     coord_y: Mapped[int] = mapped_column(Integer, nullable=False)
     object_type: Mapped[str] = mapped_column(String(32), nullable=False)
