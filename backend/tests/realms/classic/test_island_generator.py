@@ -4,7 +4,18 @@ from collections import deque
 import pytest
 
 from app.core.hex import GridBounds, OffsetCoord, get_neighbors
-from app.realms.classic.config import NEW_ISLAND_MAX_AREA, NEW_ISLAND_MIN_AREA
+from app.realms.classic.config import (
+    INITIAL_FOOD,
+    INITIAL_FUNDS,
+    NEW_ISLAND_MAX_AREA,
+    NEW_ISLAND_MIN_AREA,
+    SURFACE_LAYER_ID,
+)
+from app.realms.classic.masters.definitions import (
+    NON_LAND_TERRAINS,
+    ObjectType,
+    TerrainType,
+)
 from app.realms.classic.sectors.island_generator import (
     generate_new_island,
     generate_new_land,
@@ -18,6 +29,8 @@ def test_generate_new_island_structure_and_stats_consistency() -> None:
     assert island.name == "テスト島"
     assert island.rank == 1
     assert island.is_torus is False
+    assert island.funds == INITIAL_FUNDS
+    assert island.food == INITIAL_FOOD
     assert len(island.terrain_grid) == island.map_height
     assert all(len(row) == island.map_width for row in island.terrain_grid)
 
@@ -25,21 +38,23 @@ def test_generate_new_island_structure_and_stats_consistency() -> None:
     assert len(set(coords)) == len(island.objects)
 
     for obj in island.objects:
-        assert obj.layer_id == 10
+        assert obj.layer_id == SURFACE_LAYER_ID
         assert 4 <= obj.coord_x <= 7
         assert 4 <= obj.coord_y <= 7
-        if obj.object_type in ("woods", "town"):
-            assert island.terrain_grid[obj.coord_y][obj.coord_x]["type"] == "plains"
+        if obj.object_type in (ObjectType.WOODS, ObjectType.TOWN):
+            assert island.terrain_grid[obj.coord_y][obj.coord_x]["type"] == TerrainType.PLAINS
 
     land_count = sum(
         1
         for row in island.terrain_grid
         for cell in row
-        if cell.get("type") not in ("sea", "shallow")
+        if cell.get("type") not in NON_LAND_TERRAINS
     )
     assert island.area == land_count
 
-    expected_population = sum(obj.scale or 0 for obj in island.objects if obj.object_type == "town")
+    expected_population = sum(
+        obj.scale or 0 for obj in island.objects if obj.object_type == ObjectType.TOWN
+    )
     assert island.population == expected_population
     assert island.unemployed == max(
         0, island.population - (island.farm + island.factory + island.mine)
@@ -53,7 +68,7 @@ def test_generate_new_island_keeps_outer_two_rings_as_sea() -> None:
         for y, row in enumerate(island.terrain_grid):
             for x, cell in enumerate(row):
                 if x < 2 or x >= 10 or y < 2 or y >= 10:
-                    assert cell["type"] == "sea"
+                    assert cell["type"] == TerrainType.SEA
 
 
 def test_generate_new_island_is_deterministic_with_seed_and_varies_across_seeds() -> None:
@@ -91,7 +106,7 @@ def test_generate_new_island_land_is_single_connected_component() -> None:
             OffsetCoord(x=x, y=y)
             for y, row in enumerate(island.terrain_grid)
             for x, cell in enumerate(row)
-            if cell.get("type") not in ("sea", "shallow")
+            if cell.get("type") not in NON_LAND_TERRAINS
         }
         start = next(iter(land_coords))
         visited = {start}
@@ -115,13 +130,13 @@ def test_generate_new_island_shallow_tiles_are_adjacent_to_land() -> None:
             OffsetCoord(x=x, y=y)
             for y, row in enumerate(island.terrain_grid)
             for x, cell in enumerate(row)
-            if cell.get("type") not in ("sea", "shallow")
+            if cell.get("type") not in NON_LAND_TERRAINS
         }
         shallow_coords = [
             OffsetCoord(x=x, y=y)
             for y, row in enumerate(island.terrain_grid)
             for x, cell in enumerate(row)
-            if cell.get("type") == "shallow"
+            if cell.get("type") == TerrainType.SHALLOW
         ]
         for shallow in shallow_coords:
             assert any(neighbor in land_coords for neighbor in get_neighbors(shallow, bounds))

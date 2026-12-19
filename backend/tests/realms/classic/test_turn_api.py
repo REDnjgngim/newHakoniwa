@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.realms.classic.config import CLASSIC_REALM_ID
+from app.realms.classic.config import CLASSIC_REALM_ID, INITIAL_FOOD, INITIAL_FUNDS
+from app.realms.classic.periods.models import ClassicPeriod
 from app.realms.classic.sectors.models import ClassicSector
 
 
@@ -121,8 +122,6 @@ def test_advance_turn_returns_404_for_missing_period_or_wrong_realm(
     assert missing_period.json()["error"]["code"] == "NOT_FOUND"
 
     # 別 realm 向けの period_no=2 があっても classic realm からは 404
-    from app.realms.classic.periods.models import ClassicPeriod
-
     seeded_db.add(
         ClassicPeriod(
             period_id=99,
@@ -195,6 +194,8 @@ def test_debug_reset_resets_turn_to_zero_creates_new_island_and_clears_reservati
     assert overview["commands"] == []
     assert overview["status"]["name"] == "Nepthune島"
     assert overview["status"]["rank"] == 1
+    assert overview["status"]["funds"] == INITIAL_FUNDS
+    assert overview["status"]["food"] == INITIAL_FOOD
 
     after_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/map").json()
     terrain_grid = after_map["terrainGrid"]
@@ -224,8 +225,6 @@ def test_debug_reset_returns_404_for_missing_period_or_wrong_realm(
     missing_period = seeded_client.post(f"/api/realms/{CLASSIC_REALM_ID}/periods/999/debug/reset")
     assert missing_period.status_code == 404
     assert missing_period.json()["error"]["code"] == "NOT_FOUND"
-
-    from app.realms.classic.periods.models import ClassicPeriod
 
     seeded_db.add(
         ClassicPeriod(
