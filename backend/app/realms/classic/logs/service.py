@@ -74,20 +74,24 @@ def get_sector_logs(
     policy = visibility_policy or DefaultVisibilityPolicy()
     filtered = policy.filter_records(records, viewer_scope)
 
-    items = [
-        LogItemSchema(
-            sector_id=record.sector_id,
-            global_turn=record.global_turn,
-            seq=record.seq,
-            type=record.event_type,
-            action_id=record.action_id,
-            text=record.text,
-            visibility=str(record.visibility),
-            metadata=record.metadata,
-            created_at=record.created_at,
+    items: list[LogItemSchema] = []
+    for record in filtered:
+        if record.id is None:
+            raise RuntimeError("永続化済みログの id が未採番です。")
+        items.append(
+            LogItemSchema(
+                id=record.id,
+                sector_id=record.sector_id,
+                global_turn=record.global_turn,
+                seq=record.seq,
+                type=record.event_type,
+                action_id=record.action_id,
+                text=record.text,
+                visibility=str(record.visibility),
+                metadata=record.metadata,
+                created_at=record.created_at,
+            )
         )
-        for record in filtered
-    ]
     return SectorLogsResponse(
         sector_id=sector.sector_id,
         logs=items,

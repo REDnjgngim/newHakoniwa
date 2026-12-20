@@ -64,23 +64,30 @@ def test_save_turn_events_assigns_per_sector_sequences_and_notifies_subscribers(
 ) -> None:
     """複数セクターのイベントがセクター別 1 始まり連番で保存され購読者へ通知される。"""
     _add_second_sector(seeded_db, sector_id=2)
-    collector = EventCollector(action_id_factory=lambda: "act_fixed")
-    collector.emit(
-        sector_id=1,
-        event_type="command_executed",
-        text="島1-イベント1",
-        metadata={"k": 1},
-    )
+    collector = EventCollector()
+    with collector.action_scope():
+        collector.emit(
+            sector_id=1,
+            event_type="command_execute",
+            text="島1-イベント1",
+            metadata={"k": 1},
+        )
+        collector.emit(
+            sector_id=1,
+            event_type="terrain_change",
+            text="島1-イベント2",
+            metadata={"k": 1},
+        )
     collector.emit(
         sector_id=2,
-        event_type="town_spawned",
+        event_type="object_change",
         text="島2-イベント1",
         metadata={"k": 2},
     )
     collector.emit(
         sector_id=1,
         event_type="resource_change",
-        text="島1-イベント2",
+        text="島1-イベント3",
         visibility=EventVisibility.SECRET,
     )
 
@@ -94,18 +101,20 @@ def test_save_turn_events_assigns_per_sector_sequences_and_notifies_subscribers(
         subscribers=[subscriber],
     )
 
-    assert [(r.sector_id, r.global_turn, r.seq) for r in records] == [
-        (1, 5, 1),
-        (2, 5, 1),
-        (1, 5, 2),
+    assert [(r.sector_id, r.global_turn, r.seq, r.action_id) for r in records] == [
+        (1, 5, 1, 1),
+        (1, 5, 2, 1),
+        (2, 5, 1, 1),
+        (1, 5, 3, 2),
     ]
+    assert [r.id for r in records] == [1, 2, 3, 4]
     assert subscriber.received == records
 
 
 def test_append_async_event_and_save_turn_events_keep_monotonic_seq(
     seeded_db: Session,
 ) -> None:
-    """非同期単発保存とターン一括保存が同一ターンに混在しても seq が衝突せず単調増加する。"""
+    """非同期単発保存とターン一括保存が同一ターンに混在しても seq と action_id が単調増加する。"""
     t0 = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     first = append_async_event(
         seeded_db,
@@ -116,17 +125,19 @@ def test_append_async_event_and_save_turn_events_keep_monotonic_seq(
         created_at=t0,
     )
     assert first.seq == 1
+    assert first.action_id == 1
 
     collector = EventCollector()
-    collector.emit(sector_id=1, event_type="command_executed", text="ターン内イベント1")
-    collector.emit(sector_id=1, event_type="woods_growth", text="ターン内イベント2")
+    collector.emit(sector_id=1, event_type="command_execute", text="ターン内イベント1")
+    collector.emit(sector_id=1, event_type="object_change", text="ターン内イベント2")
     turn_records = save_turn_events(
         seeded_db,
         global_turn=10,
         collector=collector,
         created_at=t0,
     )
-    assert [r.seq for r in turn_records] == [2, 3]
+    assert [(r.seq, r.action_id) for r in turn_records] == [(2, 2), (3, 3)]
+    assert [r.id for r in turn_records] == [2, 3]
 
     last = append_async_event(
         seeded_db,
@@ -137,6 +148,21 @@ def test_append_async_event_and_save_turn_events_keep_monotonic_seq(
         created_at=t0,
     )
     assert last.seq == 4
+    assert last.action_id == 4
+    assert last.id == 4
+
+    linked = append_async_event(
+        seeded_db,
+        sector_id=1,
+        global_turn=10,
+        event_type="async_notice",
+        text="既存アクション紐付け",
+        action_id=2,
+        created_at=t0,
+    )
+    assert linked.seq == 5
+    assert linked.action_id == 2
+    assert linked.id == 5
 
 
 def test_get_sector_logs_applies_viewer_scope_and_custom_policy(
@@ -150,7 +176,7 @@ def test_get_sector_logs_applies_viewer_scope_and_custom_policy(
     collector = EventCollector()
     collector.emit(
         sector_id=1,
-        event_type="command_executed",
+        event_type="command_execute",
         text="公開イベント",
         visibility=EventVisibility.PUBLIC,
     )
@@ -172,7 +198,7 @@ def test_get_sector_logs_applies_viewer_scope_and_custom_policy(
         seeded_db,
         sector,
         viewer_scope=ViewerScope.OWNER,
-        visibility_policy=_DropByTypePolicy("command_executed"),
+        visibility_policy=_DropByTypePolicy("command_execute"),
     )
     assert [log.text for log in custom_res.logs] == ["非公開収支イベント"]
 
@@ -180,11 +206,12 @@ def test_get_sector_logs_applies_viewer_scope_and_custom_policy(
 def test_to_event_record_normalizes_naive_datetime_to_utc() -> None:
     """SQLite 由来の naive datetime が UTC タイムゾーン付きに補完される。"""
     row = ClassicLog(
+        id=42,
         sector_id=1,
         global_turn=1,
         seq=1,
-        event_type="command_executed",
-        action_id="act_1",
+        event_type="command_execute",
+        action_id=1,
         text="テスト",
         visibility="public",
         event_metadata={"x": 1},
@@ -192,5 +219,6 @@ def test_to_event_record_normalizes_naive_datetime_to_utc() -> None:
     )
 
     record = to_event_record(row)
+    assert record.id == 42
     assert record.created_at.tzinfo == UTC
     assert record.created_at == datetime(2026, 12, 19, 9, 30, 0, tzinfo=UTC)

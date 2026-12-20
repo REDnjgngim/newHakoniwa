@@ -6,11 +6,12 @@ from app.core.api.schemas import CamelModel
 class LogItemSchema(CamelModel):
     """ログ取得 API で返却する単一イベントログ。"""
 
+    id: int
     sector_id: int
     global_turn: int
     seq: int
     type: str
-    action_id: str
+    action_id: int
     text: str
     visibility: str
     metadata: dict[str, object]

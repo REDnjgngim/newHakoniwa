@@ -15,6 +15,7 @@ def to_event_record(row: ClassicLog) -> EventRecord:
         row.created_at if row.created_at.tzinfo is not None else row.created_at.replace(tzinfo=UTC)
     )
     return EventRecord(
+        id=row.id,
         sector_id=row.sector_id,
         global_turn=row.global_turn,
         seq=row.seq,
@@ -41,18 +42,22 @@ def _to_orm_log(record: EventRecord) -> ClassicLog:
     )
 
 
-def get_max_seq_by_sector(
+def get_max_seq_and_action_id_by_sector(
     db: Session,
     sector_ids: Sequence[int],
     global_turn: int,
-) -> dict[int, int]:
-    """指定ターンのセクター別最大 ``seq`` を返す（未保存セクターは含まない）。"""
+) -> tuple[dict[int, int], dict[int, int]]:
+    """指定ターンのセクター別最大 ``seq`` と最大 ``action_id`` を返す。"""
     unique_sector_ids = sorted(set(sector_ids))
     if not unique_sector_ids:
-        return {}
+        return {}, {}
 
     rows = db.execute(
-        select(ClassicLog.sector_id, func.max(ClassicLog.seq))
+        select(
+            ClassicLog.sector_id,
+            func.max(ClassicLog.seq),
+            func.max(ClassicLog.action_id),
+        )
         .where(
             ClassicLog.sector_id.in_(unique_sector_ids),
             ClassicLog.global_turn == global_turn,
@@ -60,11 +65,24 @@ def get_max_seq_by_sector(
         .group_by(ClassicLog.sector_id)
     ).all()
 
-    result: dict[int, int] = {}
-    for sector_id, max_seq in rows:
+    max_seq_by_sector: dict[int, int] = {}
+    max_action_id_by_sector: dict[int, int] = {}
+    for sector_id, max_seq, max_action_id in rows:
         if max_seq is not None:
-            result[sector_id] = int(max_seq)
-    return result
+            max_seq_by_sector[sector_id] = int(max_seq)
+        if max_action_id is not None:
+            max_action_id_by_sector[sector_id] = int(max_action_id)
+    return max_seq_by_sector, max_action_id_by_sector
+
+
+def get_max_seq_by_sector(
+    db: Session,
+    sector_ids: Sequence[int],
+    global_turn: int,
+) -> dict[int, int]:
+    """指定ターンのセクター別最大 ``seq`` を返す（未保存セクターは含まない）。"""
+    max_seq_by_sector, _ = get_max_seq_and_action_id_by_sector(db, sector_ids, global_turn)
+    return max_seq_by_sector
 
 
 def save_turn_events(
@@ -81,19 +99,24 @@ def save_turn_events(
         return []
 
     sector_ids = sorted({draft.sector_id for draft in drafts})
-    initial_seq_by_sector = get_max_seq_by_sector(db, sector_ids, global_turn)
+    initial_seq_by_sector, initial_action_id_by_sector = get_max_seq_and_action_id_by_sector(
+        db, sector_ids, global_turn
+    )
     records = collector.assign_sequences(
         global_turn=global_turn,
         created_at=created_at,
         initial_seq_by_sector=initial_seq_by_sector,
+        initial_action_id_by_sector=initial_action_id_by_sector,
     )
 
-    db.add_all([_to_orm_log(record) for record in records])
+    orm_rows = [_to_orm_log(record) for record in records]
+    db.add_all(orm_rows)
     db.flush()
 
+    persisted_records = [to_event_record(row) for row in orm_rows]
     for subscriber in subscribers:
-        subscriber.handle_events(records)
-    return records
+        subscriber.handle_events(persisted_records)
+    return persisted_records
 
 
 def append_async_event(
@@ -105,11 +128,32 @@ def append_async_event(
     text: str,
     metadata: Mapping[str, object] | None = None,
     visibility: EventVisibility = EventVisibility.PUBLIC,
-    action_id: str | None = None,
+    action_id: int | None = None,
     created_at: datetime | None = None,
     subscribers: Sequence[EventSubscriber] = (),
 ) -> EventRecord:
     """ターン外で発生した単発イベントを最大 ``seq + 1`` で即時保存する。"""
+    resolved_created_at = created_at or datetime.now(UTC)
+    if action_id is not None:
+        max_seq_by_sector, _ = get_max_seq_and_action_id_by_sector(db, [sector_id], global_turn)
+        orm_row = ClassicLog(
+            sector_id=sector_id,
+            global_turn=global_turn,
+            seq=max_seq_by_sector.get(sector_id, 0) + 1,
+            event_type=event_type,
+            action_id=action_id,
+            text=text,
+            visibility=str(visibility),
+            event_metadata=dict(metadata) if metadata is not None else {},
+            created_at=resolved_created_at,
+        )
+        db.add(orm_row)
+        db.flush()
+        persisted = to_event_record(orm_row)
+        for subscriber in subscribers:
+            subscriber.handle_events([persisted])
+        return persisted
+
     collector = EventCollector()
     collector.emit(
         sector_id=sector_id,
@@ -117,9 +161,7 @@ def append_async_event(
         text=text,
         metadata=metadata,
         visibility=visibility,
-        action_id=action_id,
     )
-    resolved_created_at = created_at or datetime.now(UTC)
     records = save_turn_events(
         db,
         global_turn=global_turn,

@@ -3,25 +3,23 @@
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
-from uuid import uuid4
+from itertools import count
 
 from app.core.events.models import EventDraft, EventRecord, EventVisibility
-
-
-def _default_action_id_factory() -> str:
-    return f"act_{uuid4().hex}"
 
 
 class EventCollector:
     """同一ターン内のイベントを順序どおり蓄積し、セクターごとに連番採番する。"""
 
-    def __init__(self, action_id_factory: Callable[[], str] | None = None) -> None:
-        self._action_id_factory = action_id_factory or _default_action_id_factory
+    def __init__(self, action_id_factory: Callable[[], int] | None = None) -> None:
+        self._action_id_factory: Callable[[], int] = (
+            action_id_factory if action_id_factory is not None else count(1).__next__
+        )
         self._drafts: list[EventDraft] = []
-        self._action_scope_stack: list[str] = []
+        self._action_scope_stack: list[int] = []
 
     @contextmanager
-    def action_scope(self, action_id: str | None = None) -> Iterator[str]:
+    def action_scope(self, action_id: int | None = None) -> Iterator[int]:
         """同一の ``action_id`` で複数イベントを束ねるスコープを開く。"""
         scoped_id = action_id if action_id is not None else self._action_id_factory()
         self._action_scope_stack.append(scoped_id)
@@ -38,7 +36,7 @@ class EventCollector:
         text: str,
         metadata: Mapping[str, object] | None = None,
         visibility: EventVisibility = EventVisibility.PUBLIC,
-        action_id: str | None = None,
+        action_id: int | None = None,
     ) -> EventDraft:
         """採番前イベントをバッファへ追加して返す。"""
         if action_id is not None:
@@ -75,9 +73,12 @@ class EventCollector:
         global_turn: int,
         created_at: datetime,
         initial_seq_by_sector: Mapping[int, int] | None = None,
+        initial_action_id_by_sector: Mapping[int, int] | None = None,
     ) -> list[EventRecord]:
-        """セクターごとの既存最大 ``seq`` の次から連番を採番し、発行順に返す。"""
+        """セクターごとの既存最大 ``seq``・``action_id`` の次から連番採番し、発行順に返す。"""
         next_seq_by_sector: dict[int, int] = {}
+        next_action_id_by_sector: dict[int, int] = {}
+        action_id_map_by_sector: dict[int, dict[int, int]] = {}
         records: list[EventRecord] = []
 
         for draft in self._drafts:
@@ -90,13 +91,28 @@ class EventCollector:
 
             seq = last_seq + 1
             next_seq_by_sector[draft.sector_id] = seq
+
+            sector_action_map = action_id_map_by_sector.setdefault(draft.sector_id, {})
+            if draft.action_id in sector_action_map:
+                resolved_action_id = sector_action_map[draft.action_id]
+            else:
+                if draft.sector_id in next_action_id_by_sector:
+                    last_action_id = next_action_id_by_sector[draft.sector_id]
+                elif initial_action_id_by_sector is not None:
+                    last_action_id = initial_action_id_by_sector.get(draft.sector_id, 0)
+                else:
+                    last_action_id = 0
+                resolved_action_id = last_action_id + 1
+                next_action_id_by_sector[draft.sector_id] = resolved_action_id
+                sector_action_map[draft.action_id] = resolved_action_id
+
             records.append(
                 EventRecord(
                     sector_id=draft.sector_id,
                     global_turn=global_turn,
                     seq=seq,
                     event_type=draft.event_type,
-                    action_id=draft.action_id,
+                    action_id=resolved_action_id,
                     text=draft.text,
                     metadata=dict(draft.metadata),
                     visibility=draft.visibility,

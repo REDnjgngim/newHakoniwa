@@ -20,7 +20,7 @@ class EventDraft:
 
     sector_id: int
     event_type: str
-    action_id: str
+    action_id: int
     text: str
     metadata: dict[str, object]
     visibility: EventVisibility = EventVisibility.PUBLIC
@@ -34,11 +34,12 @@ class EventRecord:
     global_turn: int
     seq: int
     event_type: str
-    action_id: str
+    action_id: int
     text: str
     metadata: dict[str, object]
     visibility: EventVisibility
     created_at: datetime
+    id: int | None = None
 
 
 class EventSubscriber(Protocol):
