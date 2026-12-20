@@ -1,7 +1,23 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { TerrainDefinition } from '@/shared/terrain-types';
+import type { CommandDefinition } from '../../command-reservation/command-definition-types';
 import type { LogSummaryBuilder, SectorLogItem, SectorLogsPage, SectorLogsQuery } from '../types';
 import { SectorLogPanel } from './SectorLogPanel';
+
+const useSectorLogsCallSpy = vi.hoisted(() => vi.fn());
+
+vi.mock('../hooks/use-sector-logs', async () => {
+    const actual = await vi.importActual<typeof import('../hooks/use-sector-logs')>('../hooks/use-sector-logs');
+    return {
+        ...actual,
+        useSectorLogs: (options: Parameters<typeof actual.useSectorLogs>[0]) => {
+            useSectorLogsCallSpy();
+            return actual.useSectorLogs(options);
+        },
+    };
+});
 
 function createLog(
     id: number,
@@ -329,5 +345,97 @@ describe('SectorLogPanel', () => {
                 value: originalIntersectionObserver,
             });
         }
+    });
+
+    it('skips buildLogSummary during timeline loadMore and computes summaries when switching back to summary', async () => {
+        const loadLogs = vi
+            .fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>()
+            .mockResolvedValueOnce({
+                sectorId: 1,
+                logs: [createLog(1, 15, 1, 'ターン15ログ')],
+                hasMore: true,
+                nextBeforeTurn: 15,
+            })
+            .mockResolvedValueOnce({
+                sectorId: 1,
+                logs: [createLog(2, 14, 1, 'ターン14ログ')],
+                hasMore: false,
+                nextBeforeTurn: null,
+            });
+        const buildLogSummary = vi.fn(sampleSummaryBuilder);
+
+        render(
+            <SectorLogPanel
+                isActive={true}
+                loadLogs={loadLogs}
+                buildLogSummary={buildLogSummary}
+                commandDefinitions={[]}
+                terrainDefinitions={[]}
+            />
+        );
+
+        expect(await screen.findByTestId('log-summary-view')).toBeInTheDocument();
+        expect(buildLogSummary).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', { name: '通常ログ表示に切り替え' }));
+        expect(await screen.findByTestId('log-timeline-view')).toBeInTheDocument();
+
+        buildLogSummary.mockClear();
+
+        fireEvent.click(screen.getByRole('button', { name: '前のターンを読み込む' }));
+        expect(await screen.findByText('- ターン14ログ')).toBeInTheDocument();
+        expect(buildLogSummary).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: '分析モード表示に切り替え' }));
+        expect(await screen.findByTestId('log-summary-view')).toBeInTheDocument();
+        expect(screen.getByTestId('summary-turn-15')).toBeInTheDocument();
+        expect(screen.getByTestId('summary-turn-14')).toBeInTheDocument();
+        expect(buildLogSummary).toHaveBeenCalledTimes(2);
+        const calledTurns = buildLogSummary.mock.calls.map(([turnLogs]) => turnLogs[0]?.globalTurn);
+        expect(calledTurns).toEqual([15, 14]);
+    });
+
+    it('does not re-evaluate when parent re-renders with identical prop references', async () => {
+        const loadLogs = vi.fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>(async () => ({
+            sectorId: 1,
+            logs: [createLog(1, 15, 1, 'ターン15ログ')],
+            hasMore: false,
+            nextBeforeTurn: null,
+        }));
+        const buildLogSummary = vi.fn(sampleSummaryBuilder);
+        const commandDefinitions: readonly CommandDefinition[] = [];
+        const terrainDefinitions: readonly TerrainDefinition[] = [];
+
+        function Parent() {
+            const [count, setCount] = useState(0);
+            return (
+                <div>
+                    <button type="button" onClick={() => setCount((prev) => prev + 1)}>
+                        親更新:{count}
+                    </button>
+                    <SectorLogPanel
+                        isActive={true}
+                        loadLogs={loadLogs}
+                        buildLogSummary={buildLogSummary}
+                        commandDefinitions={commandDefinitions}
+                        terrainDefinitions={terrainDefinitions}
+                    />
+                </div>
+            );
+        }
+
+        render(<Parent />);
+
+        expect(await screen.findByTestId('log-summary-view')).toBeInTheDocument();
+
+        useSectorLogsCallSpy.mockClear();
+        buildLogSummary.mockClear();
+        loadLogs.mockClear();
+
+        fireEvent.click(screen.getByRole('button', { name: '親更新:0' }));
+        expect(screen.getByRole('button', { name: '親更新:1' })).toBeInTheDocument();
+        expect(useSectorLogsCallSpy).not.toHaveBeenCalled();
+        expect(buildLogSummary).not.toHaveBeenCalled();
+        expect(loadLogs).not.toHaveBeenCalled();
     });
 });

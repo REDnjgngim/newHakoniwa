@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { TerrainDefinition } from '@/shared/terrain-types';
 import type { CommandDefinition } from '../../command-reservation/command-definition-types';
 import { useSectorLogs } from '../hooks/use-sector-logs';
@@ -23,7 +23,7 @@ const SKELETON_ROW_KEYS = ['skeleton-1', 'skeleton-2', 'skeleton-3', 'skeleton-4
  * セクターの実行ログを表示するパネルコンテナ。
  * 分析モード（サマリー）と通常ログ（時系列）を切り替え、下端到達で1ターンずつ追加読み込みする。
  */
-export function SectorLogPanel({
+export const SectorLogPanel = memo(function SectorLogPanel({
     isActive,
     loadLogs,
     refreshKey,
@@ -52,6 +52,10 @@ export function SectorLogPanel({
     );
 
     const turnSummaries = useMemo<TurnSummaryEntry[]>(() => {
+        // 通常ログ表示中の追加読み込みや差分更新で全ターン再集計が走るのを防ぐ
+        if (viewMode !== 'summary') {
+            return [];
+        }
         if (!buildLogSummary) {
             return turnGroups.map((group) => ({
                 globalTurn: group.globalTurn,
@@ -62,7 +66,7 @@ export function SectorLogPanel({
             globalTurn: group.globalTurn,
             sections: buildLogSummary(group.logs, summaryContext),
         }));
-    }, [buildLogSummary, summaryContext, turnGroups]);
+    }, [buildLogSummary, summaryContext, turnGroups, viewMode]);
 
     const handleToggleMode = useCallback(() => {
         setViewMode((prev) => (prev === 'summary' ? 'timeline' : 'summary'));
@@ -195,4 +199,4 @@ export function SectorLogPanel({
             <LogViewModeToggleButton mode={viewMode} onToggle={handleToggleMode} />
         </div>
     );
-}
+});
