@@ -22,6 +22,16 @@ from app.realms.classic.config import (
     WOODS_MAX_SCALE,
 )
 from app.realms.classic.engine.state import ClassicWorldState, MapObjectState, SectorState
+from app.realms.classic.logs.events import (
+    ObjectChangeAction,
+    ObjectChangeCause,
+    ResourceChangeCause,
+    ResourceType,
+)
+from app.realms.classic.logs.formatter import (
+    emit_object_change,
+    emit_resource_change,
+)
 from app.realms.classic.masters.definitions import ObjectType, TerrainType
 
 
@@ -36,11 +46,15 @@ def _grow_town(
 ) -> None:
     scale = obj.scale or 0
     if is_food_shortage:
+        cause = ObjectChangeCause.FOOD_SHORTAGE
         delta = (
             world.rng.randint(TOWN_SHORTAGE_DELTA_MIN_UNITS, TOWN_SHORTAGE_DELTA_MAX_UNITS)
             * TOWN_GROWTH_UNIT
         )
     elif scale < TOWN_CITY_THRESHOLD:
+        cause = (
+            ObjectChangeCause.ATTRACTED_GROWTH if is_attracted else ObjectChangeCause.NATURAL_GROWTH
+        )
         delta = (
             world.rng.randint(TOWN_ATTRACTED_GROWTH_MIN_UNITS, TOWN_ATTRACTED_GROWTH_MAX_UNITS)
             * TOWN_GROWTH_UNIT
@@ -49,6 +63,9 @@ def _grow_town(
             * TOWN_GROWTH_UNIT
         )
     else:
+        cause = (
+            ObjectChangeCause.ATTRACTED_GROWTH if is_attracted else ObjectChangeCause.NATURAL_GROWTH
+        )
         delta = (
             world.rng.randint(
                 TOWN_ATTRACTED_CITY_GROWTH_MIN_UNITS,
@@ -61,23 +78,93 @@ def _grow_town(
 
     new_scale = max(0, min(TOWN_MAX_SCALE, scale + delta))
     if new_scale == 0:
-        sector.remove_object(coord)
-    else:
+        removed = sector.remove_object(coord)
+        target = removed if removed is not None else obj
+        emit_object_change(
+            world.events,
+            sector_id=sector.sector_id,
+            sector_name=sector.name,
+            coord=coord,
+            object_id=target.object_id,
+            object_type=target.object_type,
+            action=ObjectChangeAction.REMOVED,
+            cause=cause,
+            before_scale=scale,
+            after_scale=0,
+        )
+    elif new_scale != scale:
         obj.scale = new_scale
+        emit_object_change(
+            world.events,
+            sector_id=sector.sector_id,
+            sector_name=sector.name,
+            coord=coord,
+            object_id=obj.object_id,
+            object_type=obj.object_type,
+            action=ObjectChangeAction.UPDATED,
+            cause=cause,
+            before_scale=scale,
+            after_scale=new_scale,
+        )
 
 
-def _grow_woods(obj: MapObjectState) -> None:
-    obj.scale = min(WOODS_MAX_SCALE, (obj.scale or 0) + WOODS_GROWTH_STEP)
+def _grow_woods(
+    world: ClassicWorldState,
+    sector: SectorState,
+    coord: OffsetCoord,
+    obj: MapObjectState,
+) -> None:
+    old_scale = obj.scale or 0
+    new_scale = min(WOODS_MAX_SCALE, old_scale + WOODS_GROWTH_STEP)
+    obj.scale = new_scale
+    if new_scale != old_scale:
+        emit_object_change(
+            world.events,
+            sector_id=sector.sector_id,
+            sector_name=sector.name,
+            coord=coord,
+            object_id=obj.object_id,
+            object_type=obj.object_type,
+            action=ObjectChangeAction.UPDATED,
+            cause=ObjectChangeCause.NATURAL_GROWTH,
+            before_scale=old_scale,
+            after_scale=new_scale,
+        )
 
 
 def _grow_oil_field(
     world: ClassicWorldState,
     sector: SectorState,
     coord: OffsetCoord,
+    obj: MapObjectState,
 ) -> None:
-    sector.funds += OIL_FIELD_INCOME_FUNDS
-    if world.rng.randint(1, PROBABILITY_DENOMINATOR) <= OIL_FIELD_DEPLETION_PERMILLE:
-        sector.remove_object(coord)
+    with world.events.action_scope():
+        sector.funds += OIL_FIELD_INCOME_FUNDS
+        emit_resource_change(
+            world.events,
+            sector_id=sector.sector_id,
+            sector_name=sector.name,
+            resource_type=ResourceType.FUNDS,
+            delta=OIL_FIELD_INCOME_FUNDS,
+            after_value=sector.funds,
+            cause=ResourceChangeCause.OIL_FIELD_INCOME,
+            coord=coord,
+            object_id=obj.object_id,
+            object_type=obj.object_type,
+        )
+        if world.rng.randint(1, PROBABILITY_DENOMINATOR) <= OIL_FIELD_DEPLETION_PERMILLE:
+            removed = sector.remove_object(coord)
+            target = removed if removed is not None else obj
+            emit_object_change(
+                world.events,
+                sector_id=sector.sector_id,
+                sector_name=sector.name,
+                coord=coord,
+                object_id=target.object_id,
+                object_type=target.object_type,
+                action=ObjectChangeAction.REMOVED,
+                cause=ObjectChangeCause.DEPLETION,
+            )
 
 
 def _try_spawn_natural_town(
@@ -94,8 +181,23 @@ def _try_spawn_natural_town(
         any(neighbor in initial_settlement_coords for neighbor in neighbors)
         and world.rng.randint(1, PROBABILITY_DENOMINATOR) <= NATURAL_TOWN_SPAWN_PERMILLE
     ):
-        sector.set_object(
-            MapObjectState.create_surface(coord, ObjectType.TOWN, scale=TOWN_INITIAL_SCALE)
+        town = MapObjectState.create_surface(
+            coord,
+            ObjectType.TOWN,
+            object_id=world.allocate_object_id(),
+            scale=TOWN_INITIAL_SCALE,
+        )
+        sector.set_object(town)
+        emit_object_change(
+            world.events,
+            sector_id=sector.sector_id,
+            sector_name=sector.name,
+            coord=coord,
+            object_id=town.object_id,
+            object_type=town.object_type,
+            action=ObjectChangeAction.CREATED,
+            cause=ObjectChangeCause.NATURAL_SPAWN,
+            after_scale=TOWN_INITIAL_SCALE,
         )
 
 
@@ -129,9 +231,9 @@ def _grow_sector_tiles(world: ClassicWorldState, sector: SectorState) -> None:
                     is_attracted=is_attracted,
                 )
             elif obj.object_type == ObjectType.WOODS:
-                _grow_woods(obj)
+                _grow_woods(world, sector, coord, obj)
             elif obj.object_type == ObjectType.OIL_FIELD:
-                _grow_oil_field(world, sector, coord)
+                _grow_oil_field(world, sector, coord, obj)
             continue
 
         _try_spawn_natural_town(world, sector, coord, bounds, initial_settlement_coords)

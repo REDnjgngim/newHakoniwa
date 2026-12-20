@@ -47,6 +47,7 @@ def make_sector(
     farm: int = 0,
     factory: int = 0,
     mine: int = 0,
+    name: str = "テスト島",
 ) -> SectorState:
     """テスト用のセクター状態を生成する。"""
     terrain_type = str(default_terrain)
@@ -68,6 +69,7 @@ def make_sector(
         terrain_grid=[
             [TerrainCellState(type=terrain_type) for _ in range(width)] for _ in range(height)
         ],
+        name=name,
     )
 
 

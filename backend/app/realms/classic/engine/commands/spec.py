@@ -1,9 +1,10 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
 from app.core.hex import OffsetCoord
 from app.realms.classic.engine.state import ClassicWorldState, ReservationState, SectorState
+from app.realms.classic.logs.formatter import emit_command_execute
 
 
 class CheckReason(StrEnum):
@@ -103,12 +104,46 @@ def evaluate_command(spec: CommandSpec, ctx: CommandExecContext) -> CheckResult:
     return CheckResult(ok=True)
 
 
+def emit_command_execute_event(
+    ctx: CommandExecContext,
+    *,
+    extra_metadata: Mapping[str, object] | None = None,
+) -> None:
+    """実行コンテキストからコマンド実行イベント（``command_execute``）を発行する。"""
+    command_code = ctx.reservation.command_code
+    master = ctx.world.command_masters.get(command_code)
+    command_name = master.name if master is not None else None
+    command_type = str(master.command_type) if master is not None else ""
+    params: dict[str, object] | None = (
+        dict(ctx.reservation.params) if ctx.reservation.params is not None else None
+    )
+    emit_command_execute(
+        ctx.world.events,
+        sector_id=ctx.sector.sector_id,
+        sector_name=ctx.sector.name,
+        command_code=command_code,
+        command_name=command_name,
+        command_type=command_type,
+        cost=ctx.cost,
+        coord=ctx.coord,
+        params=params,
+        extra_metadata=extra_metadata,
+    )
+
+
 def execute_command(spec: CommandSpec, ctx: CommandExecContext) -> None:
     """コマンドのコスト差し引き・主効果・副次効果を順に実行する。"""
     if spec.execute is None:
         raise ValueError(f"未実装のコマンドです: {spec.command_code}")
 
-    ctx.sector.funds -= resolve_effective_cost(spec, ctx)
-    spec.execute(ctx)
-    for side_effect in spec.side_effects:
-        side_effect(ctx)
+    effective_cost = resolve_effective_cost(spec, ctx)
+    ctx.sector.funds -= effective_cost
+    # FAST 連続実行などで ctx が再利用されるため、実行終了後に元の cost を復元する
+    original_cost = ctx.cost
+    ctx.cost = effective_cost
+    try:
+        spec.execute(ctx)
+        for side_effect in spec.side_effects:
+            side_effect(ctx)
+    finally:
+        ctx.cost = original_cost

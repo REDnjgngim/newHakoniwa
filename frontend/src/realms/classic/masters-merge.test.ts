@@ -67,7 +67,7 @@ describe('classic masters merge', () => {
                 hasCoordinate: true,
                 cost: 100,
                 allowedTerrains: ['plains'],
-                allowedObjects: ['factory'],
+                allowedObjects: ['town', 'factory'],
                 requiresNoObject: false,
             });
 

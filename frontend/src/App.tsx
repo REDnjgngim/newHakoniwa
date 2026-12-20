@@ -10,7 +10,12 @@ import {
     useGameSessionMasters,
     useSelectedCoordinate,
 } from './features/game-session';
-import { CLASSIC_OBJECT_IMAGE_MAP, createTerrainResolver, resolveClassicObject } from './realms/classic';
+import {
+    CLASSIC_OBJECT_IMAGE_MAP,
+    buildClassicLogSummary,
+    createTerrainResolver,
+    resolveClassicObject,
+} from './realms/classic';
 
 type ConnectedHexMapPreviewProps = Pick<
     HexMapPreviewProps,
@@ -95,7 +100,10 @@ export function App() {
                     type="command-list"
                     className="contents md:block md:h-full md:min-h-0 md:w-100 md:shrink-0 md:self-stretch"
                 >
-                    <CommandReservationPanel resolveObject={resolveClassicObject} />
+                    <CommandReservationPanel
+                        resolveObject={resolveClassicObject}
+                        buildLogSummary={buildClassicLogSummary}
+                    />
                 </Inspector>
             </div>
         </InspectorFrame>

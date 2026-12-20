@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, UniqueConstraint
+from sqlalchemy import DateTime, Integer, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
@@ -19,3 +19,9 @@ class ClassicPeriod(Base):
     period_no: Mapped[int] = mapped_column(Integer, nullable=False)
     global_turn: Mapped[int] = mapped_column(Integer, nullable=False)
     next_turn_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    next_object_id: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default=text("1"),
+    )

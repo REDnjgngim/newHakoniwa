@@ -89,7 +89,7 @@ describe('canExecuteCommand', () => {
             ...baseSector,
             objects: [
                 {
-                    id: 'obj-1',
+                    id: 1,
                     coordinate: { x: 1, y: 0 },
                     layerId: 10,
                     objectType: 'woods',
@@ -104,5 +104,66 @@ describe('canExecuteCommand', () => {
 
     it('requiresNoObject が true でオブジェクトが存在しない場合は ok', () => {
         expect(canExecuteCommand(forestDef, baseSector, { x: 1, y: 0 })).toEqual({ ok: true });
+    });
+
+    it('allowedObjects に含まれるオブジェクトが存在する場合は ok', () => {
+        const factoryDef: CommandDefinition = {
+            commandCode: 'FACTORY',
+            name: '工場建設',
+            commandType: 'normal',
+            hasCoordinate: true,
+            cost: 100,
+            allowedTerrains: ['plains'],
+            allowedObjects: ['town', 'factory'],
+            requiresNoObject: false,
+            parameterSchemas: [],
+            estimatedTurn: 0,
+            estimatedFundsDelta: 0,
+        };
+        const sectorWithTown: SectorData = {
+            ...baseSector,
+            objects: [
+                {
+                    id: 1,
+                    coordinate: { x: 1, y: 0 },
+                    layerId: 10,
+                    objectType: 'town',
+                    scale: 5000,
+                },
+            ],
+        };
+        expect(canExecuteCommand(factoryDef, sectorWithTown, { x: 1, y: 0 })).toEqual({ ok: true });
+    });
+
+    it('allowedObjects に含まれないオブジェクトが存在する場合はエラー', () => {
+        const factoryDef: CommandDefinition = {
+            commandCode: 'FACTORY',
+            name: '工場建設',
+            commandType: 'normal',
+            hasCoordinate: true,
+            cost: 100,
+            allowedTerrains: ['plains'],
+            allowedObjects: ['town', 'factory'],
+            requiresNoObject: false,
+            parameterSchemas: [],
+            estimatedTurn: 0,
+            estimatedFundsDelta: 0,
+        };
+        const sectorWithFarm: SectorData = {
+            ...baseSector,
+            objects: [
+                {
+                    id: 1,
+                    coordinate: { x: 1, y: 0 },
+                    layerId: 10,
+                    objectType: 'farm',
+                    scale: 10000,
+                },
+            ],
+        };
+        expect(canExecuteCommand(factoryDef, sectorWithFarm, { x: 1, y: 0 })).toEqual({
+            ok: false,
+            reason: 'このオブジェクトでは実行できません',
+        });
     });
 });

@@ -26,6 +26,7 @@ async function bootstrap() {
                 onSaveCommands={dataSource.saveCommands}
                 onDebugAdvanceTurn={dataSource.debugAdvanceTurn}
                 onDebugReset={dataSource.debugReset}
+                onLoadLogs={dataSource.loadLogs}
             >
                 <App />
             </GameSessionProvider>

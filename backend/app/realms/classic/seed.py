@@ -2,9 +2,9 @@ import argparse
 import logging
 from datetime import datetime
 from pathlib import Path
-from uuid import uuid4
 
 from pydantic import Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.api.schemas import CamelModel, CoordinateSchema
@@ -68,13 +68,13 @@ def _load_seed_payload(seed_path: Path) -> DevSeedPayload:
 
 def _create_sector_with_objects(
     db: Session,
-    period_id: int,
+    period: ClassicPeriod,
     sector_data: _SectorSeedData,
 ) -> ClassicSector:
     """シード定義からセクターと初期オブジェクトを生成して DB セッションへ追加する。"""
     sector = ClassicSector(
         sector_id=sector_data.sector_id,
-        period_id=period_id,
+        period_id=period.period_id,
         map_width=sector_data.map_width,
         map_height=sector_data.map_height,
         is_torus=sector_data.is_torus,
@@ -83,10 +83,12 @@ def _create_sector_with_objects(
     )
     db.add(sector)
     db.flush()
+    max_db_object_id = db.scalar(select(func.max(ClassicMapObject.object_id))) or 0
+    next_id = max(period.next_object_id, max_db_object_id + 1)
     for obj in sector_data.objects:
         db.add(
             ClassicMapObject(
-                object_id=str(uuid4()),
+                object_id=next_id,
                 sector_id=sector.sector_id,
                 layer_id=obj.layer_id,
                 coord_x=obj.coordinate.x,
@@ -96,6 +98,8 @@ def _create_sector_with_objects(
                 level=obj.level,
             )
         )
+        next_id += 1
+    period.next_object_id = next_id
     return sector
 
 
@@ -137,7 +141,7 @@ def seed_classic(db: Session, seed_path: Path = DEV_SECTOR_JSON_PATH) -> None:
 
     existing_sector = db.get(ClassicSector, sector_data.sector_id)
     if existing_sector is None:
-        sector = _create_sector_with_objects(db, period.period_id, sector_data)
+        sector = _create_sector_with_objects(db, period, sector_data)
         logger.info(
             "開発用セクターを作成しました（sector_id=%d, name=%s, オブジェクト:%d件）。",
             sector.sector_id,

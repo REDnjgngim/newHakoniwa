@@ -5,6 +5,7 @@ from app.realms.definition import RealmDefinition
 
 def register_models() -> None:
     """クラシック箱庭の SQLAlchemy モデルを Base.metadata へ登録する。"""
+    import app.realms.classic.logs.models  # noqa: F401
     import app.realms.classic.masters.models  # noqa: F401
     import app.realms.classic.objects.models  # noqa: F401
     import app.realms.classic.periods.models  # noqa: F401

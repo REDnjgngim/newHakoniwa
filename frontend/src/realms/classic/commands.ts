@@ -21,11 +21,29 @@ const DEFAULT_COMMAND_UI_META: CommandUiMeta = {
     estimatedFundsDelta: 0,
 };
 
+// 平地系（村・町・都市）と実装済み施設系（森・農場・工場）
+const LEVELING_ALLOWED_OBJECTS: readonly string[] = [
+    CLASSIC_OBJECT_TYPES.TOWN,
+    CLASSIC_OBJECT_TYPES.WOODS,
+    CLASSIC_OBJECT_TYPES.FARM,
+    CLASSIC_OBJECT_TYPES.FACTORY,
+];
+
+// 仕様書の掘削対象は荒地系・平地系・施設系・山系・海・浅瀬（海底油田は対象外）
+const EXCAVATION_ALLOWED_OBJECTS: readonly string[] = [
+    CLASSIC_OBJECT_TYPES.TOWN,
+    CLASSIC_OBJECT_TYPES.WOODS,
+    CLASSIC_OBJECT_TYPES.FARM,
+    CLASSIC_OBJECT_TYPES.FACTORY,
+    CLASSIC_OBJECT_TYPES.MINE,
+];
+
 /** フロント専有のコマンド UI・入力補助メタ情報 */
 export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     LEVELING: {
         cost: 5,
         allowedTerrains: ['wasteland', 'plains'],
+        allowedObjects: [...LEVELING_ALLOWED_OBJECTS],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
@@ -34,6 +52,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     LEVELING_FAST: {
         cost: 100,
         allowedTerrains: ['wasteland', 'plains'],
+        allowedObjects: [...LEVELING_ALLOWED_OBJECTS],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
@@ -42,6 +61,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     RECLAIM: {
         cost: 150,
         allowedTerrains: ['sea', 'shallow'],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.OIL_FIELD],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
@@ -49,6 +69,8 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     },
     EXCAVATION: {
         cost: 200,
+        allowedTerrains: ['wasteland', 'plains', 'mountain', 'shallow', 'sea'],
+        allowedObjects: [...EXCAVATION_ALLOWED_OBJECTS],
         requiresNoObject: false,
         parameterSchemas: [
             {
@@ -67,7 +89,8 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     FOREST: {
         cost: 50,
         allowedTerrains: ['plains'],
-        requiresNoObject: true,
+        allowedObjects: [CLASSIC_OBJECT_TYPES.TOWN],
+        requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
         estimatedFundsDelta: 0,
@@ -75,7 +98,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     FARM: {
         cost: 20,
         allowedTerrains: ['plains'],
-        allowedObjects: [CLASSIC_OBJECT_TYPES.FARM],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.TOWN, CLASSIC_OBJECT_TYPES.FARM],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,
@@ -84,7 +107,7 @@ export const CLASSIC_COMMAND_UI_META: Record<string, CommandUiMeta> = {
     FACTORY: {
         cost: 100,
         allowedTerrains: ['plains'],
-        allowedObjects: [CLASSIC_OBJECT_TYPES.FACTORY],
+        allowedObjects: [CLASSIC_OBJECT_TYPES.TOWN, CLASSIC_OBJECT_TYPES.FACTORY],
         requiresNoObject: false,
         parameterSchemas: [],
         estimatedTurn: 0,

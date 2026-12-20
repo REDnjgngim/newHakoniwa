@@ -34,7 +34,7 @@ export type LayerDefinition = {
 };
 
 export type MapObject = {
-    id: string;
+    id: number;
     coordinate: Coordinate;
     layerId: number;
     objectType: string;

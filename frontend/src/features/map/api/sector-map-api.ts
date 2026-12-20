@@ -6,7 +6,7 @@ import type { Coordinate, LayerDefinition, MapObject, SectorData, TerrainCell, U
 type SectorMapResponse = components['schemas']['SectorMapResponse'];
 
 type MapObjectApi = {
-    id: string;
+    id: number;
     coordinate: Coordinate;
     layerId: number;
     objectType: string;
@@ -35,7 +35,7 @@ function isLayerApi(value: unknown): value is { id: number; name: string; order:
 function isMapObject(value: unknown): value is MapObjectApi {
     if (!isRecord(value)) return false;
     return (
-        typeof value.id === 'string' &&
+        typeof value.id === 'number' &&
         isCoordinate(value.coordinate) &&
         typeof value.layerId === 'number' &&
         typeof value.objectType === 'string' &&

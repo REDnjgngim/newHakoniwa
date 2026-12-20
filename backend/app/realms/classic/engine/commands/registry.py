@@ -38,6 +38,15 @@ _LEVELING_ALLOWED_OBJECTS = frozenset(
         ObjectType.WOODS,
         ObjectType.FARM,
         ObjectType.FACTORY,
+    }
+)
+
+_EXCAVATION_ALLOWED_OBJECTS = frozenset(
+    {
+        ObjectType.TOWN,
+        ObjectType.WOODS,
+        ObjectType.FARM,
+        ObjectType.FACTORY,
         ObjectType.MINE,
     }
 )
@@ -74,6 +83,7 @@ _SPECS: tuple[CommandSpec, ...] = (
                 TerrainType.SEA,
             }
         ),
+        allowed_objects=_EXCAVATION_ALLOWED_OBJECTS,
         param_check=check_excavation_params,
         cost_resolver=resolve_excavation_cost,
         execute=execute_excavation,
@@ -81,7 +91,7 @@ _SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         command_code="FOREST",
         allowed_terrains=frozenset({TerrainType.PLAINS}),
-        requires_no_object=True,
+        allowed_objects=frozenset({ObjectType.TOWN}),
         execute=make_facility_executor(
             object_type=ObjectType.WOODS,
             initial_scale=WOODS_INITIAL_SCALE,
@@ -92,7 +102,7 @@ _SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         command_code="FARM",
         allowed_terrains=frozenset({TerrainType.PLAINS}),
-        allowed_objects=frozenset({ObjectType.FARM}),
+        allowed_objects=frozenset({ObjectType.TOWN, ObjectType.FARM}),
         custom_check=make_facility_check(ObjectType.FARM, FARM_MAX_SCALE),
         execute=make_facility_executor(
             object_type=ObjectType.FARM,
@@ -104,7 +114,7 @@ _SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         command_code="FACTORY",
         allowed_terrains=frozenset({TerrainType.PLAINS}),
-        allowed_objects=frozenset({ObjectType.FACTORY}),
+        allowed_objects=frozenset({ObjectType.TOWN, ObjectType.FACTORY}),
         custom_check=make_facility_check(ObjectType.FACTORY, FACTORY_MAX_SCALE),
         execute=make_facility_executor(
             object_type=ObjectType.FACTORY,

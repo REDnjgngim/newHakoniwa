@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms/8520/sectors/{sector_id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sector Logs
+         * @description セクターのログをターン単位または増分モードで取得する。
+         */
+        get: operations["get_sector_logs_api_realms_8520_sectors__sector_id__logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -247,12 +267,43 @@ export interface components {
             category: string;
         };
         /**
+         * LogItemSchema
+         * @description ログ取得 API で返却する単一イベントログ。
+         */
+        LogItemSchema: {
+            /** Id */
+            id: number;
+            /** Sectorid */
+            sectorId: number;
+            /** Globalturn */
+            globalTurn: number;
+            /** Seq */
+            seq: number;
+            /** Type */
+            type: string;
+            /** Actionid */
+            actionId: number;
+            /** Text */
+            text: string;
+            /** Visibility */
+            visibility: string;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            };
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
          * MapObjectSchema
          * @description マップ上の施設・資源オブジェクト項目。
          */
         MapObjectSchema: {
             /** Id */
-            id: string;
+            id: number;
             coordinate: components["schemas"]["CoordinateSchema"];
             /** Layerid */
             layerId: number;
@@ -340,6 +391,20 @@ export interface components {
         SaveCommandsResponse: {
             /** Commands */
             commands: components["schemas"]["ReservationCommandSchema"][];
+        };
+        /**
+         * SectorLogsResponse
+         * @description セクターログ取得 API のレスポンス。
+         */
+        SectorLogsResponse: {
+            /** Sectorid */
+            sectorId: number;
+            /** Logs */
+            logs: components["schemas"]["LogItemSchema"][];
+            /** Hasmore */
+            hasMore: boolean;
+            /** Nextbeforeturn */
+            nextBeforeTurn?: number | null;
         };
         /**
          * SectorMapResponse
@@ -689,6 +754,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaveCommandsResponse"];
+                };
+            };
+            /** @description リソースが見つかりません */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+            /** @description バリデーションエラー */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseSchema"];
+                };
+            };
+        };
+    };
+    get_sector_logs_api_realms_8520_sectors__sector_id__logs_get: {
+        parameters: {
+            query?: {
+                globalTurn?: number | null;
+                beforeTurn?: number | null;
+                turnLimit?: number;
+                afterTurn?: number | null;
+                afterSeq?: number | null;
+                eventType?: string[] | null;
+            };
+            header?: never;
+            path: {
+                sector_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectorLogsResponse"];
                 };
             };
             /** @description リソースが見つかりません */

@@ -2,7 +2,7 @@ import logging
 import random
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.realms.classic.config import (
@@ -11,6 +11,7 @@ from app.realms.classic.config import (
     TURN_INTERVAL_HOURS,
 )
 from app.realms.classic.engine.runner import advance_period_turn
+from app.realms.classic.logs.models import ClassicLog
 from app.realms.classic.masters.seed import upsert_masters
 from app.realms.classic.objects.models import ClassicMapObject
 from app.realms.classic.periods.models import ClassicPeriod
@@ -68,6 +69,8 @@ def reset_classic_period(
             )
         )
         db.execute(delete(ClassicMapObject).where(ClassicMapObject.sector_id.in_(sector_ids)))
+        # SQLite で外部キー制約が無効な場合でも旧ログが残らないよう明示削除する
+        db.execute(delete(ClassicLog).where(ClassicLog.sector_id.in_(sector_ids)))
         db.execute(delete(ClassicSector).where(ClassicSector.sector_id.in_(sector_ids)))
         db.flush()
 
@@ -76,12 +79,16 @@ def reset_classic_period(
     period.next_turn_at = current_time + timedelta(hours=TURN_INTERVAL_HOURS)
 
     island = generate_new_island(name=island_name, rank=1, rng=rng)
+    max_db_object_id = db.scalar(select(func.max(ClassicMapObject.object_id))) or 0
+    starting_object_id = max_db_object_id + 1
     sector = create_sector_from_generated_island(
         db,
         period_id=period.period_id,
         sector_id=DEFAULT_SECTOR_ID,
         island=island,
+        starting_object_id=starting_object_id,
     )
+    period.next_object_id = starting_object_id + len(island.objects)
     db.flush()
     logger.info(
         "開催を Turn 0 へリセットし、新しい島を生成しました"

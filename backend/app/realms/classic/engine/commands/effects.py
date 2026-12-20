@@ -8,8 +8,25 @@ from app.realms.classic.config import (
     PROBABILITY_DENOMINATOR,
     SHALLOW_LAW_MAX_SEA_NEIGHBORS,
 )
-from app.realms.classic.engine.commands.spec import CheckReason, CheckResult, CommandExecContext
+from app.realms.classic.engine.commands.spec import (
+    CheckReason,
+    CheckResult,
+    CommandExecContext,
+    emit_command_execute_event,
+)
 from app.realms.classic.engine.state import MapObjectState
+from app.realms.classic.logs.events import (
+    ObjectChangeAction,
+    ObjectChangeCause,
+    ResourceChangeCause,
+    ResourceType,
+    TerrainChangeCause,
+)
+from app.realms.classic.logs.formatter import (
+    emit_object_change,
+    emit_resource_change,
+    emit_terrain_change,
+)
 from app.realms.classic.masters.definitions import NON_LAND_TERRAINS, TerrainType
 
 
@@ -17,16 +34,57 @@ def execute_leveling(ctx: CommandExecContext) -> None:
     """整地・地ならしの主効果（オブジェクト撤去＋平地化＋着弾痕解除）。"""
     if ctx.coord is None:
         return
-    ctx.sector.remove_object(ctx.coord)
+    before_cell = ctx.sector.get_terrain(ctx.coord)
+    before_terrain = before_cell.type
+    had_impact_mark = before_cell.has_impact_mark
+    removed = ctx.sector.remove_object(ctx.coord)
     ctx.sector.set_terrain(ctx.coord, TerrainType.PLAINS, has_impact_mark=False)
+
+    emit_command_execute_event(ctx)
+    if removed is not None:
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            object_id=removed.object_id,
+            object_type=removed.object_type,
+            action=ObjectChangeAction.REMOVED,
+            cause=ObjectChangeCause.COMMAND,
+            before_scale=removed.scale,
+            command_code=ctx.reservation.command_code,
+        )
+    if before_terrain != TerrainType.PLAINS or had_impact_mark:
+        emit_terrain_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            before_terrain=before_terrain,
+            after_terrain=TerrainType.PLAINS,
+            cause=TerrainChangeCause.COMMAND,
+            command_code=ctx.reservation.command_code,
+        )
 
 
 def buried_treasure_effect(ctx: CommandExecContext) -> None:
     """整地の副次効果: 1%（10/1000）の確率で埋蔵金（100〜1,000 億円）を加算する。"""
     if ctx.world.rng.randint(1, PROBABILITY_DENOMINATOR) <= BURIED_TREASURE_PERMILLE:
-        ctx.sector.funds += ctx.world.rng.randint(
+        amount = ctx.world.rng.randint(
             BURIED_TREASURE_MIN_FUNDS,
             BURIED_TREASURE_MAX_FUNDS,
+        )
+        ctx.sector.funds += amount
+        emit_resource_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            resource_type=ResourceType.FUNDS,
+            delta=amount,
+            after_value=ctx.sector.funds,
+            cause=ResourceChangeCause.BURIED_TREASURE,
+            coord=ctx.coord,
+            extra_metadata={"command_code": ctx.reservation.command_code},
         )
 
 
@@ -34,12 +92,37 @@ def execute_reclaim(ctx: CommandExecContext) -> None:
     """埋め立ての主効果（海→浅瀬、浅瀬→荒地。対象マスの油田は撤去）。"""
     if ctx.coord is None:
         return
-    terrain_type = ctx.sector.get_terrain(ctx.coord).type
-    ctx.sector.remove_object(ctx.coord)
-    if terrain_type == TerrainType.SEA:
-        ctx.sector.set_terrain(ctx.coord, TerrainType.SHALLOW)
-    else:
-        ctx.sector.set_terrain(ctx.coord, TerrainType.WASTELAND)
+    before_terrain = ctx.sector.get_terrain(ctx.coord).type
+    removed = ctx.sector.remove_object(ctx.coord)
+    after_terrain = (
+        TerrainType.SHALLOW if before_terrain == TerrainType.SEA else TerrainType.WASTELAND
+    )
+    ctx.sector.set_terrain(ctx.coord, after_terrain)
+
+    emit_command_execute_event(ctx)
+    if removed is not None:
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            object_id=removed.object_id,
+            object_type=removed.object_type,
+            action=ObjectChangeAction.REMOVED,
+            cause=ObjectChangeCause.COMMAND,
+            before_scale=removed.scale,
+            command_code=ctx.reservation.command_code,
+        )
+    emit_terrain_change(
+        ctx.world.events,
+        sector_id=ctx.sector.sector_id,
+        sector_name=ctx.sector.name,
+        coord=ctx.coord,
+        before_terrain=before_terrain,
+        after_terrain=after_terrain,
+        cause=TerrainChangeCause.COMMAND,
+        command_code=ctx.reservation.command_code,
+    )
 
 
 def shallow_law_effect(ctx: CommandExecContext) -> None:
@@ -57,8 +140,31 @@ def shallow_law_effect(ctx: CommandExecContext) -> None:
     if sea_or_shallow_count <= SHALLOW_LAW_MAX_SEA_NEIGHBORS:
         for neighbor in neighbors:
             if ctx.sector.get_terrain(neighbor).type == TerrainType.SEA:
-                ctx.sector.remove_object(neighbor)
+                removed = ctx.sector.remove_object(neighbor)
                 ctx.sector.set_terrain(neighbor, TerrainType.SHALLOW)
+                if removed is not None:
+                    emit_object_change(
+                        ctx.world.events,
+                        sector_id=ctx.sector.sector_id,
+                        sector_name=ctx.sector.name,
+                        coord=neighbor,
+                        object_id=removed.object_id,
+                        object_type=removed.object_type,
+                        action=ObjectChangeAction.REMOVED,
+                        cause=ObjectChangeCause.SHALLOW_RULE,
+                        before_scale=removed.scale,
+                        command_code=ctx.reservation.command_code,
+                    )
+                emit_terrain_change(
+                    ctx.world.events,
+                    sector_id=ctx.sector.sector_id,
+                    sector_name=ctx.sector.name,
+                    coord=neighbor,
+                    before_terrain=TerrainType.SEA,
+                    after_terrain=TerrainType.SHALLOW,
+                    cause=TerrainChangeCause.SHALLOW_RULE,
+                    command_code=ctx.reservation.command_code,
+                )
 
 
 def make_facility_check(
@@ -94,11 +200,59 @@ def make_facility_executor(
         if ctx.coord is None:
             return
         existing = ctx.sector.get_object(ctx.coord)
-        if existing is None:
-            ctx.sector.set_object(
-                MapObjectState.create_surface(ctx.coord, object_type, scale=initial_scale)
+        emit_command_execute_event(ctx)
+        if existing is not None and existing.object_type == object_type:
+            before_scale = existing.scale or 0
+            existing.scale = min(max_scale, before_scale + upgrade_step)
+            emit_object_change(
+                ctx.world.events,
+                sector_id=ctx.sector.sector_id,
+                sector_name=ctx.sector.name,
+                coord=ctx.coord,
+                object_id=existing.object_id,
+                object_type=existing.object_type,
+                action=ObjectChangeAction.UPDATED,
+                cause=ObjectChangeCause.COMMAND,
+                before_scale=before_scale,
+                after_scale=existing.scale,
+                command_code=ctx.reservation.command_code,
             )
             return
-        existing.scale = min(max_scale, (existing.scale or 0) + upgrade_step)
+
+        if existing is not None:
+            removed = ctx.sector.remove_object(ctx.coord)
+            target = removed if removed is not None else existing
+            emit_object_change(
+                ctx.world.events,
+                sector_id=ctx.sector.sector_id,
+                sector_name=ctx.sector.name,
+                coord=ctx.coord,
+                object_id=target.object_id,
+                object_type=target.object_type,
+                action=ObjectChangeAction.REMOVED,
+                cause=ObjectChangeCause.COMMAND,
+                before_scale=target.scale,
+                command_code=ctx.reservation.command_code,
+            )
+
+        created = MapObjectState.create_surface(
+            ctx.coord,
+            object_type,
+            object_id=ctx.world.allocate_object_id(),
+            scale=initial_scale,
+        )
+        ctx.sector.set_object(created)
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            object_id=created.object_id,
+            object_type=created.object_type,
+            action=ObjectChangeAction.CREATED,
+            cause=ObjectChangeCause.COMMAND,
+            after_scale=created.scale,
+            command_code=ctx.reservation.command_code,
+        )
 
     return _execute

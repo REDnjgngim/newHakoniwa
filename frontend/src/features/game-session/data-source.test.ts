@@ -54,6 +54,26 @@ describe('SessionDataSource', () => {
             expect(mockDataSource.debugAdvanceTurn).toBeUndefined();
             expect(mockDataSource.debugReset).toBeUndefined();
         });
+
+        it('loadLogs() が最新ターンのログを返し beforeTurn ページネーションに対応する', async () => {
+            const firstPage = await mockDataSource.loadLogs?.({ turnLimit: 1 });
+
+            expect(firstPage).toBeDefined();
+            expect(firstPage?.logs.length).toBeGreaterThan(0);
+            expect(firstPage?.hasMore).toBe(true);
+            expect(firstPage?.nextBeforeTurn).not.toBeNull();
+            expect(fetchMock).not.toHaveBeenCalled();
+
+            const firstTurn = firstPage?.logs[0].globalTurn;
+            expect(firstPage?.logs.every((item) => item.globalTurn === firstTurn)).toBe(true);
+
+            const secondPage = await mockDataSource.loadLogs?.({
+                beforeTurn: firstPage?.nextBeforeTurn ?? undefined,
+                turnLimit: 1,
+            });
+            expect(secondPage?.logs.length).toBeGreaterThan(0);
+            expect(secondPage?.logs.every((item) => item.globalTurn < (firstTurn ?? 0))).toBe(true);
+        });
     });
 
     describe('createApiDataSource', () => {
@@ -291,6 +311,37 @@ describe('SessionDataSource', () => {
             expect(session?.sectorStatus).toEqual(overviewPayload.status);
             expect(session?.sectorTerrain).toEqual(mapPayload);
             expect(session?.commands).toEqual([]);
+        });
+
+        it('loadLogs() が指定 realmId / sectorId とクエリで GET logs を呼び出す', async () => {
+            const logsPayload = {
+                sectorId: 7,
+                logs: [
+                    {
+                        id: 1,
+                        sectorId: 7,
+                        globalTurn: 10,
+                        seq: 1,
+                        type: 'command_execute',
+                        actionId: 1,
+                        text: '埋め立てを実行しました。',
+                        visibility: 'public',
+                        metadata: { command_code: 'RECLAIM' },
+                        createdAt: '2026-12-20T00:00:00.000Z',
+                    },
+                ],
+                hasMore: true,
+                nextBeforeTurn: 10,
+            };
+            fetchMock.mockResolvedValue(new Response(JSON.stringify(logsPayload), { status: 200 }));
+
+            const dataSource = createApiDataSource({ realmId: 9001, periodNo: 3, sectorId: 7 });
+            const page = await dataSource.loadLogs?.({ beforeTurn: 11, turnLimit: 1 });
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            const [url] = fetchMock.mock.calls[0];
+            expect(url).toBe('/api/realms/9001/sectors/7/logs?beforeTurn=11&turnLimit=1');
+            expect(page).toEqual(logsPayload);
         });
     });
 });

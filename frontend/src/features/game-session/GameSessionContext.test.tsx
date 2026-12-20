@@ -4,6 +4,7 @@ import { CLASSIC_COMMANDS, CLASSIC_TERRAINS } from '@/realms/classic';
 import type { SectorData } from '@/shared/terrain-types';
 import type { ReservationCommand } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
+import type { SectorLogsPage, SectorLogsQuery } from '../sector-logs/types';
 import type { InitialSession } from './types';
 import { GameSessionProvider } from './GameSessionProvider';
 import {
@@ -385,7 +386,7 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
                 mapWidth: 1,
                 mapHeight: 1,
                 terrainGrid: [[{ type: 'plain' }]],
-                objects: [{ id: 'obj-1', layerId: 1, coordinate: { x: 0, y: 0 }, objectType: 'farm', scale: 1000 }],
+                objects: [{ id: 1, layerId: 1, coordinate: { x: 0, y: 0 }, objectType: 'farm', scale: 1000 }],
                 units: [],
             },
             sectorStatus: {
@@ -430,6 +431,7 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
 
         expect(result.current.dispatch.debugAdvanceTurn).toBeUndefined();
         expect(result.current.dispatch.debugReset).toBeUndefined();
+        expect(result.current.dispatch.loadLogs).toBeUndefined();
         expect(result.current.history.isDebugAdvancingTurn).toBe(false);
         expect(result.current.history.isDebugResetting).toBe(false);
     });
@@ -490,6 +492,7 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
         expect(result.current.state.periodState).toEqual(nextSession.periodState);
         expect(result.current.state.commands).toEqual(nextSession.commands);
         expect(result.current.state.sectorOptions).toEqual(nextSession.sectorOptions);
+        expect(result.current.state.sessionRevision).toBe(1);
     });
 
     it('debugAdvanceTurn 失敗時はエラーログを出力して isDebugAdvancingTurn を解除する', async () => {
@@ -584,6 +587,7 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
         expect(result.current.state.sectorStatus).toEqual(resetSnapshot.sectorStatus);
         expect(result.current.state.periodState).toEqual(resetSnapshot.periodState);
         expect(result.current.state.commands).toEqual(resetSnapshot.commands);
+        expect(result.current.state.sessionRevision).toBe(1);
     });
 
     it('debugReset 失敗時はエラーログを出力して isDebugResetting を解除する', async () => {
@@ -615,5 +619,82 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
         expect(result.current.history.isDebugResetting).toBe(false);
         expect(errorSpy).toHaveBeenCalledTimes(1);
         errorSpy.mockRestore();
+    });
+
+    it('sessionRevision は初期値 0 でターン進行とリセットのたびに増加し、loadLogs は参照安定性を保つ', async () => {
+        const emptyPage: SectorLogsPage = {
+            sectorId: 1,
+            logs: [],
+            hasMore: false,
+            nextBeforeTurn: null,
+        };
+        const onLoadLogs = vi.fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>(() =>
+            Promise.resolve(emptyPage)
+        );
+        const onDebugAdvanceTurn = vi.fn<() => Promise<InitialSession>>(() => Promise.resolve(createNextSession()));
+        const onDebugReset = vi.fn<() => Promise<InitialSession>>(() => Promise.resolve(createNextSession()));
+
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <GameSessionProvider
+                initialSector={createTestSector()}
+                initialSectorStatus={createTestStatus()}
+                onLoadLogs={onLoadLogs}
+                onDebugAdvanceTurn={onDebugAdvanceTurn}
+                onDebugReset={onDebugReset}
+            >
+                {children}
+            </GameSessionProvider>
+        );
+
+        const { result } = renderHook(
+            () => ({
+                masters: useGameSessionMasters(),
+                dispatch: useGameSessionDispatch(),
+                actions: useGameSessionActions(),
+                state: useGameSessionState(),
+            }),
+            { wrapper }
+        );
+
+        const initialDispatch = result.current.dispatch;
+        const initialLoadLogs = result.current.dispatch.loadLogs;
+        expect(result.current.masters.sessionRevision).toBe(0);
+        expect(result.current.state.sessionRevision).toBe(0);
+        expect(result.current.masters.resetRevision).toBe(0);
+        expect(result.current.state.resetRevision).toBe(0);
+        expect(initialLoadLogs).toBeDefined();
+        expect(result.current.actions.loadLogs).toBe(initialLoadLogs);
+
+        await act(async () => {
+            const page = await result.current.dispatch.loadLogs?.({ turnLimit: 1 });
+            expect(page).toEqual(emptyPage);
+        });
+        expect(onLoadLogs).toHaveBeenCalledWith({ turnLimit: 1 });
+
+        act(() => {
+            result.current.dispatch.selectTile({ x: 0, y: 0 });
+            result.current.dispatch.addCommand(createTestCommand('cmd-keep-ref'));
+        });
+        expect(result.current.dispatch).toBe(initialDispatch);
+        expect(result.current.dispatch.loadLogs).toBe(initialLoadLogs);
+
+        await act(async () => {
+            await result.current.dispatch.debugAdvanceTurn?.();
+        });
+        expect(result.current.masters.sessionRevision).toBe(1);
+        expect(result.current.state.sessionRevision).toBe(1);
+        expect(result.current.masters.resetRevision).toBe(0);
+        expect(result.current.state.resetRevision).toBe(0);
+        expect(result.current.dispatch).toBe(initialDispatch);
+        expect(result.current.dispatch.loadLogs).toBe(initialLoadLogs);
+
+        await act(async () => {
+            await result.current.dispatch.debugReset?.();
+        });
+        expect(result.current.masters.sessionRevision).toBe(2);
+        expect(result.current.state.sessionRevision).toBe(2);
+        expect(result.current.masters.resetRevision).toBe(1);
+        expect(result.current.state.resetRevision).toBe(1);
+        expect(result.current.dispatch.loadLogs).toBe(initialLoadLogs);
     });
 });

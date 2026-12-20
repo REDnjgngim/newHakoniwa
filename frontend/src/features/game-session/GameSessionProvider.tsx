@@ -5,6 +5,7 @@ import type { PeriodState } from '@/shared/period-types';
 import type { CommandDefinition } from '../command-reservation/command-definition-types';
 import type { SectorSearchOption } from '../command-reservation/types';
 import type { SectorStatus } from '../sector-status/types';
+import type { SectorLogsPage, SectorLogsQuery } from '../sector-logs/types';
 import { useReservationHistory } from '../command-reservation/hooks/use-reservation-history';
 import {
     GameSessionStateContext,
@@ -46,6 +47,7 @@ export function GameSessionProvider({
     onSaveCommands,
     onDebugAdvanceTurn,
     onDebugReset,
+    onLoadLogs,
 }: GameSessionProviderProps) {
     const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
     const [sectorTerrain, setSectorTerrain] = useState<SectorData>(initialSector);
@@ -56,6 +58,8 @@ export function GameSessionProvider({
     const [terrainDefinitions, setTerrainDefinitions] = useState<TerrainDefinition[]>(initialTerrainDefinitions);
     const [isDebugAdvancingTurn, setIsDebugAdvancingTurn] = useState(false);
     const [isDebugResetting, setIsDebugResetting] = useState(false);
+    const [sessionRevision, setSessionRevision] = useState(0);
+    const [resetRevision, setResetRevision] = useState(0);
 
     const history = useReservationHistory(initialCommands);
     const { commands, markSaved, resetCommands } = history;
@@ -64,6 +68,8 @@ export function GameSessionProvider({
     const onSaveCommandsRef = useRef(onSaveCommands);
     const onDebugAdvanceTurnRef = useRef(onDebugAdvanceTurn);
     const onDebugResetRef = useRef(onDebugReset);
+    const onLoadLogsRef = useRef(onLoadLogs);
+    const sectorIdRef = useRef(sectorTerrain.sectorId);
     const isDebugAdvancingTurnRef = useRef(false);
     const isDebugResettingRef = useRef(false);
 
@@ -82,6 +88,14 @@ export function GameSessionProvider({
     useEffect(() => {
         onDebugResetRef.current = onDebugReset;
     }, [onDebugReset]);
+
+    useEffect(() => {
+        onLoadLogsRef.current = onLoadLogs;
+    }, [onLoadLogs]);
+
+    useEffect(() => {
+        sectorIdRef.current = sectorTerrain.sectorId;
+    }, [sectorTerrain.sectorId]);
 
     const selectTile = useCallback((coord: Coordinate | null) => {
         setSelectedCoordinate(coord);
@@ -102,6 +116,7 @@ export function GameSessionProvider({
             setCommandDefinitions(snapshot.commandDefinitions);
             setTerrainDefinitions(snapshot.terrainDefinitions);
             resetCommands(snapshot.commands);
+            setSessionRevision((prev) => prev + 1);
         },
         [resetCommands]
     );
@@ -135,6 +150,7 @@ export function GameSessionProvider({
             const snapshot = await handler();
             applySessionSnapshot(snapshot);
             setSelectedCoordinate(null);
+            setResetRevision((prev) => prev + 1);
         } catch (error) {
             console.error('デバッグ用リセットに失敗しました:', error);
         } finally {
@@ -143,8 +159,22 @@ export function GameSessionProvider({
         }
     }, [applySessionSnapshot]);
 
+    const executeLoadLogs = useCallback(async (query?: SectorLogsQuery): Promise<SectorLogsPage> => {
+        const handler = onLoadLogsRef.current;
+        if (!handler) {
+            return {
+                sectorId: sectorIdRef.current,
+                logs: [],
+                hasMore: false,
+                nextBeforeTurn: null,
+            };
+        }
+        return handler(query);
+    }, []);
+
     const hasDebugAdvanceTurn = onDebugAdvanceTurn !== undefined;
     const hasDebugReset = onDebugReset !== undefined;
+    const hasLoadLogs = onLoadLogs !== undefined;
 
     const mastersValue: GameSessionMasters = useMemo(
         () => ({
@@ -154,8 +184,19 @@ export function GameSessionProvider({
             sectorOptions,
             commandDefinitions,
             terrainDefinitions,
+            sessionRevision,
+            resetRevision,
         }),
-        [sectorTerrain, sectorStatus, periodState, sectorOptions, commandDefinitions, terrainDefinitions]
+        [
+            sectorTerrain,
+            sectorStatus,
+            periodState,
+            sectorOptions,
+            commandDefinitions,
+            terrainDefinitions,
+            sessionRevision,
+            resetRevision,
+        ]
     );
 
     const historyStatusValue: GameSessionHistoryStatus = useMemo(
@@ -184,6 +225,7 @@ export function GameSessionProvider({
             resetCommands: history.resetCommands,
             debugAdvanceTurn: hasDebugAdvanceTurn ? executeDebugAdvanceTurn : undefined,
             debugReset: hasDebugReset ? executeDebugReset : undefined,
+            loadLogs: hasLoadLogs ? executeLoadLogs : undefined,
         }),
         [
             selectTile,
@@ -201,6 +243,8 @@ export function GameSessionProvider({
             executeDebugAdvanceTurn,
             hasDebugReset,
             executeDebugReset,
+            hasLoadLogs,
+            executeLoadLogs,
         ]
     );
 
@@ -214,6 +258,8 @@ export function GameSessionProvider({
             sectorOptions,
             commandDefinitions,
             terrainDefinitions,
+            sessionRevision,
+            resetRevision,
         }),
         [
             selectedCoordinate,
@@ -224,6 +270,8 @@ export function GameSessionProvider({
             sectorOptions,
             commandDefinitions,
             terrainDefinitions,
+            sessionRevision,
+            resetRevision,
         ]
     );
 

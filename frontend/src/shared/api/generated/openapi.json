@@ -375,6 +375,158 @@
         }
       }
     },
+    "/api/realms/8520/sectors/{sector_id}/logs": {
+      "get": {
+        "tags": [
+          "classic"
+        ],
+        "summary": "Get Sector Logs",
+        "description": "セクターのログをターン単位または増分モードで取得する。",
+        "operationId": "get_sector_logs_api_realms_8520_sectors__sector_id__logs_get",
+        "parameters": [
+          {
+            "name": "sector_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sector Id"
+            }
+          },
+          {
+            "name": "globalTurn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Globalturn"
+            }
+          },
+          {
+            "name": "beforeTurn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beforeturn"
+            }
+          },
+          {
+            "name": "turnLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 1,
+              "title": "Turnlimit"
+            }
+          },
+          {
+            "name": "afterTurn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Afterturn"
+            }
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Afterseq"
+            }
+          },
+          {
+            "name": "eventType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Eventtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorLogsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "リソースが見つかりません",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "バリデーションエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health Check",
@@ -572,10 +724,71 @@
         "title": "LayerMasterSchema",
         "description": "レイヤーマスタレスポンス項目。"
       },
+      "LogItemSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "sectorId": {
+            "type": "integer",
+            "title": "Sectorid"
+          },
+          "globalTurn": {
+            "type": "integer",
+            "title": "Globalturn"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "actionId": {
+            "type": "integer",
+            "title": "Actionid"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "visibility": {
+            "type": "string",
+            "title": "Visibility"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sectorId",
+          "globalTurn",
+          "seq",
+          "type",
+          "actionId",
+          "text",
+          "visibility",
+          "metadata",
+          "createdAt"
+        ],
+        "title": "LogItemSchema",
+        "description": "ログ取得 API で返却する単一イベントログ。"
+      },
       "MapObjectSchema": {
         "properties": {
           "id": {
-            "type": "string",
+            "type": "integer",
             "title": "Id"
           },
           "coordinate": {
@@ -856,6 +1069,44 @@
         ],
         "title": "SaveCommandsResponse",
         "description": "予約コマンド一括保存レスポンス。"
+      },
+      "SectorLogsResponse": {
+        "properties": {
+          "sectorId": {
+            "type": "integer",
+            "title": "Sectorid"
+          },
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/LogItemSchema"
+            },
+            "type": "array",
+            "title": "Logs"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "title": "Hasmore"
+          },
+          "nextBeforeTurn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbeforeturn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectorId",
+          "logs",
+          "hasMore"
+        ],
+        "title": "SectorLogsResponse",
+        "description": "セクターログ取得 API のレスポンス。"
       },
       "SectorMapResponse": {
         "properties": {

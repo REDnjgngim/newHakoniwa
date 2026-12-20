@@ -1,7 +1,7 @@
 import random
 from dataclasses import dataclass
-from uuid import uuid4
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.hex import GridBounds, OffsetCoord, get_neighbors
@@ -289,6 +289,7 @@ def create_sector_from_generated_island(
     period_id: int,
     sector_id: int,
     island: GeneratedIsland,
+    starting_object_id: int | None = None,
 ) -> ClassicSector:
     """生成済みの新規島から ClassicSector と ClassicMapObject を作成して flush する。"""
     sector = ClassicSector(
@@ -312,10 +313,16 @@ def create_sector_from_generated_island(
     db.add(sector)
     db.flush()
 
+    if starting_object_id is None:
+        max_db_object_id = db.scalar(select(func.max(ClassicMapObject.object_id))) or 0
+        next_id = max_db_object_id + 1
+    else:
+        next_id = starting_object_id
+
     for obj in island.objects:
         db.add(
             ClassicMapObject(
-                object_id=str(uuid4()),
+                object_id=next_id,
                 sector_id=sector.sector_id,
                 layer_id=obj.layer_id,
                 coord_x=obj.coord_x,
@@ -325,5 +332,6 @@ def create_sector_from_generated_island(
                 level=obj.level,
             )
         )
+        next_id += 1
     db.flush()
     return sector
