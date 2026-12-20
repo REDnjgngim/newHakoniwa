@@ -14,8 +14,8 @@ const sectorWithObjects: SectorData = {
     mapHeight: 1,
     terrainGrid: [[{ type: 'sea' }, { type: 'plains' }]],
     objects: [
-        { id: 'obj-top', coordinate: { x: 1, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
-        { id: 'obj-base', coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
+        { id: 1, coordinate: { x: 1, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
+        { id: 2, coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
     ],
     units: [],
 };

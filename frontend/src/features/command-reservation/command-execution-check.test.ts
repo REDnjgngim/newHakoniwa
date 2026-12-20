@@ -89,7 +89,7 @@ describe('canExecuteCommand', () => {
             ...baseSector,
             objects: [
                 {
-                    id: 'obj-1',
+                    id: 1,
                     coordinate: { x: 1, y: 0 },
                     layerId: 10,
                     objectType: 'woods',

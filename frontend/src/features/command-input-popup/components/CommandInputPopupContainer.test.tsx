@@ -108,9 +108,9 @@ describe('CommandInputPopupContainer', () => {
         const sectorWithObjects: SectorData = {
             ...testSector,
             objects: [
-                { id: 'obj-1', coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'oil_field' },
-                { id: 'obj-2', coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
-                { id: 'obj-3', coordinate: { x: 1, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
+                { id: 1, coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'oil_field' },
+                { id: 2, coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
+                { id: 3, coordinate: { x: 1, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
             ],
         };
         renderWithSession(sectorWithObjects);

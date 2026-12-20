@@ -18,8 +18,8 @@ describe('buildTerrainCache', () => {
             mapHeight: 1,
             terrainGrid: [[{ type: 'plains' }, { type: 'sea' }]],
             objects: [
-                { id: 'obj-top', coordinate: { x: 0, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
-                { id: 'obj-base', coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
+                { id: 1, coordinate: { x: 0, y: 0 }, layerId: 2, objectType: 'town', scale: 12000 },
+                { id: 2, coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'woods', scale: 500 },
             ],
             units: [],
         };
@@ -77,7 +77,7 @@ describe('buildTerrainCache', () => {
             mapWidth: 1,
             mapHeight: 1,
             terrainGrid: [[{ type: 'sea' }]],
-            objects: [{ id: 'obj-1', coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'oil_field' }],
+            objects: [{ id: 1, coordinate: { x: 0, y: 0 }, layerId: 1, objectType: 'oil_field' }],
             units: [],
         };
 
@@ -126,7 +126,7 @@ describe('getTerrainCacheKey', () => {
             mapWidth: 2,
             mapHeight: 1,
             terrainGrid: [[{ type: 'sea' }, { type: 'plains' }]],
-            objects: [{ id: 'obj-1', coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'town', scale: 1000 }],
+            objects: [{ id: 1, coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'town', scale: 1000 }],
             units: [],
         };
         const settings = resolveMapSettings({});
@@ -136,7 +136,7 @@ describe('getTerrainCacheKey', () => {
 
         const updatedScaleSector: SectorData = {
             ...baseSector,
-            objects: [{ id: 'obj-1', coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'town', scale: 12000 }],
+            objects: [{ id: 1, coordinate: { x: 1, y: 0 }, layerId: 1, objectType: 'town', scale: 12000 }],
         };
         const key2 = getTerrainCacheKey(updatedScaleSector, settings, images);
 

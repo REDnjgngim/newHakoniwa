@@ -4,7 +4,7 @@ import { CLASSIC_OBJECT_IMAGE_MAP, CLASSIC_OBJECT_TYPES, resolveClassicObject, r
 
 function makeObject(objectType: string, scale?: number): MapObject {
     return {
-        id: 'obj-1',
+        id: 1,
         coordinate: { x: 1, y: 2 },
         layerId: 10,
         objectType,

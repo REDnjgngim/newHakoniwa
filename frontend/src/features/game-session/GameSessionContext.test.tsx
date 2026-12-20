@@ -385,7 +385,7 @@ describe('GameSessionProvider debugAdvanceTurn', () => {
                 mapWidth: 1,
                 mapHeight: 1,
                 terrainGrid: [[{ type: 'plain' }]],
-                objects: [{ id: 'obj-1', layerId: 1, coordinate: { x: 0, y: 0 }, objectType: 'farm', scale: 1000 }],
+                objects: [{ id: 1, layerId: 1, coordinate: { x: 0, y: 0 }, objectType: 'farm', scale: 1000 }],
                 units: [],
             },
             sectorStatus: {

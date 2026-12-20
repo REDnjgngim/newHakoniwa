@@ -41,7 +41,7 @@ describe('sector-map-api', () => {
                 terrainGrid: [[{ type: 'sea' }]],
                 objects: [
                     {
-                        id: 'oil-1',
+                        id: 1,
                         coordinate: { x: 0, y: 0 },
                         layerId: 10,
                         objectType: 'oil_field',
@@ -57,7 +57,7 @@ describe('sector-map-api', () => {
 
             expect(result.objects).toEqual([
                 {
-                    id: 'oil-1',
+                    id: 1,
                     coordinate: { x: 0, y: 0 },
                     layerId: 10,
                     objectType: 'oil_field',
