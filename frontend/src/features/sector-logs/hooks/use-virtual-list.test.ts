@@ -223,4 +223,36 @@ describe('useVirtualList', () => {
         expect(indices).not.toContain(0);
         expect(indices).toContain(40);
     });
+
+    it('does not re-run stable getItemKey or estimateItemHeight when scrolling', () => {
+        const getItemKey = vi.fn((index: number) => `item-${index}`);
+        const estimateItemHeight = vi.fn(() => 40);
+
+        const { result } = renderHook(() =>
+            useVirtualList({
+                itemCount: 200,
+                getItemKey,
+                estimateItemHeight,
+                overscan: 1,
+                fallbackViewportHeight: 200,
+            })
+        );
+
+        const scrollContainer = createSizedDiv(200, 0, 200);
+        act(() => {
+            result.current.scrollRef(scrollContainer);
+        });
+
+        getItemKey.mockClear();
+        estimateItemHeight.mockClear();
+
+        scrollContainer.scrollTop = 2000;
+        act(() => {
+            result.current.handleScroll();
+        });
+
+        expect(result.current.virtualItems.map((item) => item.index)).toContain(50);
+        expect(getItemKey).not.toHaveBeenCalled();
+        expect(estimateItemHeight).not.toHaveBeenCalled();
+    });
 });

@@ -14,6 +14,12 @@ export type VirtualListItem = {
     offsetTop: number;
 };
 
+type VirtualListLayout = {
+    offsets: number[];
+    keys: Array<string | number>;
+    totalHeight: number;
+};
+
 export type UseVirtualListResult = {
     scrollRef: (element: HTMLDivElement | null) => void;
     totalHeight: number;
@@ -254,9 +260,10 @@ export function useVirtualList({
         };
     }, []);
 
-    const { totalHeight, virtualItems } = useMemo(() => {
+    // スクロールごとの全件再計算を避け、二分探索と表示範囲抽出だけを実行するようレイアウト計算と分離する
+    const layout = useMemo<VirtualListLayout>(() => {
         if (itemCount <= 0) {
-            return { totalHeight: 0, virtualItems: [] };
+            return { offsets: [0], keys: [], totalHeight: 0 };
         }
 
         const offsets: number[] = new Array<number>(itemCount + 1);
@@ -269,8 +276,16 @@ export function useVirtualList({
             offsets[i + 1] = offsets[i] + Math.max(0, height);
         }
 
-        const computedTotalHeight = offsets[itemCount];
-        const safeScrollTop = Math.max(0, Math.min(scrollTop, Math.max(0, computedTotalHeight - 1)));
+        return { offsets, keys, totalHeight: offsets[itemCount] };
+    }, [estimateItemHeight, getItemKey, itemCount, measuredHeights]);
+
+    const virtualItems = useMemo<VirtualListItem[]>(() => {
+        if (itemCount <= 0) {
+            return [];
+        }
+
+        const { offsets, keys, totalHeight } = layout;
+        const safeScrollTop = Math.max(0, Math.min(scrollTop, Math.max(0, totalHeight - 1)));
         const effectiveViewport = viewportHeight > 0 ? viewportHeight : fallbackViewportHeight;
         const viewportBottom = safeScrollTop + effectiveViewport;
 
@@ -290,21 +305,12 @@ export function useVirtualList({
             });
         }
 
-        return { totalHeight: computedTotalHeight, virtualItems: items };
-    }, [
-        estimateItemHeight,
-        fallbackViewportHeight,
-        getItemKey,
-        itemCount,
-        measuredHeights,
-        overscan,
-        scrollTop,
-        viewportHeight,
-    ]);
+        return items;
+    }, [fallbackViewportHeight, itemCount, layout, overscan, scrollTop, viewportHeight]);
 
     return {
         scrollRef,
-        totalHeight,
+        totalHeight: layout.totalHeight,
         virtualItems,
         measureItem,
         handleScroll,
