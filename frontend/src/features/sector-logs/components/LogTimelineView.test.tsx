@@ -30,7 +30,7 @@ describe('LogTimelineView', () => {
             {
                 globalTurn: 15,
                 logs: [
-                    createLog(1, 15, 1, 'Nepthune島(5, 5)で埋め立てが行われました。', 'public'),
+                    createLog(1, 15, 1, 'Nepthune島(5, 5)で埋め立てを実行しました。', 'public'),
                     createLog(2, 15, 2, 'Nepthune島で7200トンの食料が生産されました。', 'secret'),
                 ],
             },
@@ -44,7 +44,7 @@ describe('LogTimelineView', () => {
 
         expect(screen.getByText('【ターン15】')).toBeInTheDocument();
         expect(screen.getByText('【ターン14】')).toBeInTheDocument();
-        expect(screen.getByText('- Nepthune島(5, 5)で埋め立てが行われました。')).toBeInTheDocument();
+        expect(screen.getByText('- Nepthune島(5, 5)で埋め立てを実行しました。')).toBeInTheDocument();
         expect(screen.getByText('- (秘) Nepthune島で7200トンの食料が生産されました。')).toBeInTheDocument();
         expect(screen.getByText('- Nepthune島で資金収入がありました。')).toBeInTheDocument();
 

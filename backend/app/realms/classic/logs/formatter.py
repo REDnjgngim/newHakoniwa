@@ -100,7 +100,7 @@ def emit_command_execute(
     """コマンド実行イベント（``command_execute``）を発行する。"""
     island = resolve_sector_name(sector_name)
     label = get_command_label(command_code, command_name)
-    text = f"{island}{_format_coord(coord)}で{label}が行われました。"
+    text = f"{island}{_format_coord(coord)}で{label}を実行しました。"
 
     metadata: dict[str, object] = {
         "command_code": command_code,

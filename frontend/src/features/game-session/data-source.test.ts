@@ -324,7 +324,7 @@ describe('SessionDataSource', () => {
                         seq: 1,
                         type: 'command_execute',
                         actionId: 1,
-                        text: '埋め立てを実施しました。',
+                        text: '埋め立てを実行しました。',
                         visibility: 'public',
                         metadata: { command_code: 'RECLAIM' },
                         createdAt: '2026-12-20T00:00:00.000Z',

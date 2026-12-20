@@ -92,7 +92,7 @@ def test_emit_command_execute_and_skipped() -> None:
         extra_metadata={"note": "ok", "ignored": None},
     )
     assert executed.event_type == ClassicEventType.COMMAND_EXECUTE
-    assert executed.text == "七夕島(8, 7)で整地が行われました。"
+    assert executed.text == "七夕島(8, 7)で整地を実行しました。"
     assert executed.metadata == {
         "command_code": "LEVELING",
         "command_type": "normal",
@@ -112,7 +112,7 @@ def test_emit_command_execute_and_skipped() -> None:
         command_type="normal",
         cost=1000,
     )
-    assert minimal.text == "島で誘致活動が行われました。"
+    assert minimal.text == "島で誘致活動を実行しました。"
     assert set(minimal.metadata.keys()) == {"command_code", "command_type", "cost"}
 
     skipped_with_coord = emit_command_skipped(

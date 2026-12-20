@@ -203,7 +203,7 @@ describe('CommandReservationPanel', () => {
                     seq: 1,
                     type: 'command_execute',
                     actionId: 1,
-                    text: 'テスト島(2, 3)で埋め立てが行われました。',
+                    text: 'テスト島(2, 3)で埋め立てを実行しました。',
                     visibility: 'public',
                     metadata: { command_code: 'RECLAIM' },
                     createdAt: '2026-12-20T00:00:00.000Z',
@@ -252,7 +252,7 @@ describe('CommandReservationPanel', () => {
 
         fireEvent.click(screen.getByTestId('log-view-mode-toggle'));
 
-        expect(await screen.findByText(/テスト島\(2, 3\)で埋め立てが行われました。/)).toBeInTheDocument();
+        expect(await screen.findByText(/テスト島\(2, 3\)で埋め立てを実行しました。/)).toBeInTheDocument();
     });
 
     it('ログタブ表示中に debugAdvanceTurn が完了すると差分取得で既存ログを保持しつつ追記する', async () => {
@@ -365,7 +365,7 @@ describe('CommandReservationPanel', () => {
                     seq: 1,
                     type: 'command_execute',
                     actionId: 1,
-                    text: 'テスト島(1, 2)で整地が行われました。',
+                    text: 'テスト島(1, 2)で整地を実行しました。',
                     visibility: 'public',
                     metadata: { command_code: 'LEVELING_FAST', cost: 10, coord: { x: 1, y: 2 } },
                     createdAt: '2026-12-20T00:00:00.000Z',
@@ -392,7 +392,7 @@ describe('CommandReservationPanel', () => {
 
         fireEvent.click(screen.getByTestId('tab-log'));
 
-        expect(await screen.findByText(/テスト島\(1, 2\)で整地が行われました。/)).toBeInTheDocument();
+        expect(await screen.findByText(/テスト島\(1, 2\)で整地を実行しました。/)).toBeInTheDocument();
     });
 
     it('一度ログを取得した後は予約タブへ切り替えて戻っても再取得せず、表示モードを保持する', async () => {
@@ -406,7 +406,7 @@ describe('CommandReservationPanel', () => {
                     seq: 1,
                     type: 'command_execute',
                     actionId: 1,
-                    text: '保持テスト島(4, 5)で整地が行われました。',
+                    text: '保持テスト島(4, 5)で整地を実行しました。',
                     visibility: 'public',
                     metadata: { command_code: 'LEVELING_FAST', cost: 10, coord: { x: 4, y: 5 } },
                     createdAt: '2026-12-20T00:00:00.000Z',
@@ -450,7 +450,7 @@ describe('CommandReservationPanel', () => {
 
         // 通常モードへ切り替えておく
         fireEvent.click(screen.getByTestId('log-view-mode-toggle'));
-        expect(await screen.findByText(/保持テスト島\(4, 5\)で整地が行われました。/)).toBeInTheDocument();
+        expect(await screen.findByText(/保持テスト島\(4, 5\)で整地を実行しました。/)).toBeInTheDocument();
 
         // 予約タブへ移動して再度ログタブへ戻っても再取得せず、通常モードと内容が保持される
         fireEvent.click(screen.getByTestId('tab-reservation'));
@@ -460,7 +460,7 @@ describe('CommandReservationPanel', () => {
         fireEvent.click(screen.getByTestId('tab-log'));
         expect(screen.getByTestId('tab-content-log')).toHaveClass('flex');
         expect(screen.getByTestId('log-timeline-view')).toBeInTheDocument();
-        expect(screen.getByText(/保持テスト島\(4, 5\)で整地が行われました。/)).toBeInTheDocument();
+        expect(screen.getByText(/保持テスト島\(4, 5\)で整地を実行しました。/)).toBeInTheDocument();
         expect(onLoadLogs).toHaveBeenCalledTimes(1);
     });
 

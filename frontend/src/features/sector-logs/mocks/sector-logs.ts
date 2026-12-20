@@ -12,7 +12,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 1,
         type: 'command_execute',
         actionId: 1,
-        text: `${ISLAND_NAME}(5, 5)で埋め立てが行われました。`,
+        text: `${ISLAND_NAME}(5, 5)で埋め立てを実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'RECLAIM',
@@ -47,7 +47,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 3,
         type: 'command_execute',
         actionId: 2,
-        text: `${ISLAND_NAME}(5, 5)で埋め立てが行われました。`,
+        text: `${ISLAND_NAME}(5, 5)で埋め立てを実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'RECLAIM',
@@ -82,7 +82,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 5,
         type: 'command_execute',
         actionId: 3,
-        text: `${ISLAND_NAME}(8, 7)で整地が行われました。`,
+        text: `${ISLAND_NAME}(8, 7)で整地を実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'LEVELING',
@@ -118,7 +118,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 7,
         type: 'command_execute',
         actionId: 4,
-        text: `${ISLAND_NAME}で食料輸出が行われました。`,
+        text: `${ISLAND_NAME}で食料輸出を実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'EXPORT_FOOD',
@@ -301,7 +301,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 1,
         type: 'command_execute',
         actionId: 1,
-        text: `${ISLAND_NAME}(3, 8)で掘削が行われました。`,
+        text: `${ISLAND_NAME}(3, 8)で掘削を実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'EXCAVATION',
@@ -394,7 +394,7 @@ export const MOCK_SECTOR_LOGS: readonly SectorLogItem[] = [
         seq: 1,
         type: 'command_execute',
         actionId: 1,
-        text: `${ISLAND_NAME}(10, 7)で植林が行われました。`,
+        text: `${ISLAND_NAME}(10, 7)で植林を実行しました。`,
         visibility: 'public',
         metadata: {
             command_code: 'FOREST',
