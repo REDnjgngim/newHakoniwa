@@ -10,7 +10,7 @@ def _advance_turn(client: TestClient) -> int:
 
 
 def _queue_leveling_and_farm(client: TestClient) -> None:
-    # (5, 4) の森を撤去しつつ複数ターン分のコマンドを予約して command_executed を発生させる
+    # (5, 4) の森を撤去しつつ複数ターン分のコマンドを予約して command_execute を発生させる
     put_res = client.put(
         f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/commands",
         json={
@@ -62,6 +62,15 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
     latest_seqs = [item["seq"] for item in latest["logs"]]
     assert latest_seqs == sorted(latest_seqs)
     assert latest_seqs[0] == 1
+    latest_ids = [item["id"] for item in latest["logs"]]
+    assert all(isinstance(log_id, int) and log_id >= 1 for log_id in latest_ids)
+    assert latest_ids == sorted(latest_ids)
+    assert len(set(latest_ids)) == len(latest_ids)
+    latest_action_ids = [item["actionId"] for item in latest["logs"]]
+    assert all(
+        isinstance(action_id, int) and not isinstance(action_id, bool) and action_id >= 1
+        for action_id in latest_action_ids
+    )
 
     # 2. beforeTurn + turnLimit=2 で過去ターンを globalTurn DESC, seq ASC で遡る
     older_res = seeded_client.get(
@@ -109,15 +118,33 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
         params=[
             ("beforeTurn", str(t3 + 1)),
             ("turnLimit", "5"),
-            ("eventType", "command_executed"),
+            ("eventType", "command_execute"),
+            ("eventType", "terrain_change"),
+            ("eventType", "object_change"),
             ("eventType", "resource_change"),
         ],
     )
     assert filter_res.status_code == 200
     filtered = filter_res.json()["logs"]
     assert filtered
-    assert {item["type"] for item in filtered} <= {"command_executed", "resource_change"}
-    assert "command_executed" in {item["type"] for item in filtered}
+    filtered_types = {item["type"] for item in filtered}
+    assert filtered_types <= {
+        "command_execute",
+        "terrain_change",
+        "object_change",
+        "resource_change",
+    }
+    assert {"command_execute", "object_change"} <= filtered_types
+    # 同一 action_id に command_execute と object_change が束ねられている
+    leveling_cmd = next(
+        item
+        for item in filtered
+        if item["type"] == "command_execute" and item["metadata"]["command_code"] == "LEVELING_FAST"
+    )
+    same_action_types = {
+        item["type"] for item in filtered if item["actionId"] == leveling_cmd["actionId"]
+    }
+    assert {"command_execute", "object_change"} <= same_action_types
 
 
 def test_logs_api_validation_errors_and_not_found(seeded_client: TestClient) -> None:

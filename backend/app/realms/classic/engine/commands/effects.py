@@ -12,11 +12,21 @@ from app.realms.classic.engine.commands.spec import (
     CheckReason,
     CheckResult,
     CommandExecContext,
-    emit_executed_event,
+    emit_command_execute_event,
 )
 from app.realms.classic.engine.state import MapObjectState
-from app.realms.classic.logs.events import TerrainChangeCause
-from app.realms.classic.logs.formatter import emit_buried_treasure, emit_terrain_change
+from app.realms.classic.logs.events import (
+    ObjectChangeAction,
+    ObjectChangeCause,
+    ResourceChangeCause,
+    ResourceType,
+    TerrainChangeCause,
+)
+from app.realms.classic.logs.formatter import (
+    emit_object_change,
+    emit_resource_change,
+    emit_terrain_change,
+)
 from app.realms.classic.masters.definitions import NON_LAND_TERRAINS, TerrainType
 
 
@@ -24,16 +34,37 @@ def execute_leveling(ctx: CommandExecContext) -> None:
     """整地・地ならしの主効果（オブジェクト撤去＋平地化＋着弾痕解除）。"""
     if ctx.coord is None:
         return
-    before_terrain = ctx.sector.get_terrain(ctx.coord).type
+    before_cell = ctx.sector.get_terrain(ctx.coord)
+    before_terrain = before_cell.type
+    had_impact_mark = before_cell.has_impact_mark
     removed = ctx.sector.remove_object(ctx.coord)
     ctx.sector.set_terrain(ctx.coord, TerrainType.PLAINS, has_impact_mark=False)
-    emit_executed_event(
-        ctx,
-        before_terrain=before_terrain,
-        after_terrain=TerrainType.PLAINS,
-        removed_object_id=removed.object_id if removed is not None else None,
-        removed_object_type=removed.object_type if removed is not None else None,
-    )
+
+    emit_command_execute_event(ctx)
+    if removed is not None:
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            object_id=removed.object_id,
+            object_type=removed.object_type,
+            action=ObjectChangeAction.REMOVED,
+            cause=ObjectChangeCause.COMMAND,
+            before_scale=removed.scale,
+            command_code=ctx.reservation.command_code,
+        )
+    if before_terrain != TerrainType.PLAINS or had_impact_mark:
+        emit_terrain_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            before_terrain=before_terrain,
+            after_terrain=TerrainType.PLAINS,
+            cause=TerrainChangeCause.COMMAND,
+            command_code=ctx.reservation.command_code,
+        )
 
 
 def buried_treasure_effect(ctx: CommandExecContext) -> None:
@@ -44,13 +75,16 @@ def buried_treasure_effect(ctx: CommandExecContext) -> None:
             BURIED_TREASURE_MAX_FUNDS,
         )
         ctx.sector.funds += amount
-        emit_buried_treasure(
+        emit_resource_change(
             ctx.world.events,
             sector_id=ctx.sector.sector_id,
             sector_name=ctx.sector.name,
-            command_code=ctx.reservation.command_code,
-            amount=amount,
+            resource_type=ResourceType.FUNDS,
+            delta=amount,
+            after_value=ctx.sector.funds,
+            cause=ResourceChangeCause.BURIED_TREASURE,
             coord=ctx.coord,
+            extra_metadata={"command_code": ctx.reservation.command_code},
         )
 
 
@@ -64,12 +98,30 @@ def execute_reclaim(ctx: CommandExecContext) -> None:
         TerrainType.SHALLOW if before_terrain == TerrainType.SEA else TerrainType.WASTELAND
     )
     ctx.sector.set_terrain(ctx.coord, after_terrain)
-    emit_executed_event(
-        ctx,
+
+    emit_command_execute_event(ctx)
+    if removed is not None:
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
+            object_id=removed.object_id,
+            object_type=removed.object_type,
+            action=ObjectChangeAction.REMOVED,
+            cause=ObjectChangeCause.COMMAND,
+            before_scale=removed.scale,
+            command_code=ctx.reservation.command_code,
+        )
+    emit_terrain_change(
+        ctx.world.events,
+        sector_id=ctx.sector.sector_id,
+        sector_name=ctx.sector.name,
+        coord=ctx.coord,
         before_terrain=before_terrain,
         after_terrain=after_terrain,
-        removed_object_id=removed.object_id if removed is not None else None,
-        removed_object_type=removed.object_type if removed is not None else None,
+        cause=TerrainChangeCause.COMMAND,
+        command_code=ctx.reservation.command_code,
     )
 
 
@@ -90,6 +142,19 @@ def shallow_law_effect(ctx: CommandExecContext) -> None:
             if ctx.sector.get_terrain(neighbor).type == TerrainType.SEA:
                 removed = ctx.sector.remove_object(neighbor)
                 ctx.sector.set_terrain(neighbor, TerrainType.SHALLOW)
+                if removed is not None:
+                    emit_object_change(
+                        ctx.world.events,
+                        sector_id=ctx.sector.sector_id,
+                        sector_name=ctx.sector.name,
+                        coord=neighbor,
+                        object_id=removed.object_id,
+                        object_type=removed.object_type,
+                        action=ObjectChangeAction.REMOVED,
+                        cause=ObjectChangeCause.SHALLOW_RULE,
+                        before_scale=removed.scale,
+                        command_code=ctx.reservation.command_code,
+                    )
                 emit_terrain_change(
                     ctx.world.events,
                     sector_id=ctx.sector.sector_id,
@@ -98,8 +163,7 @@ def shallow_law_effect(ctx: CommandExecContext) -> None:
                     before_terrain=TerrainType.SEA,
                     after_terrain=TerrainType.SHALLOW,
                     cause=TerrainChangeCause.SHALLOW_RULE,
-                    removed_object_id=removed.object_id if removed is not None else None,
-                    removed_object_type=removed.object_type if removed is not None else None,
+                    command_code=ctx.reservation.command_code,
                 )
 
 
@@ -136,25 +200,42 @@ def make_facility_executor(
         if ctx.coord is None:
             return
         existing = ctx.sector.get_object(ctx.coord)
+        emit_command_execute_event(ctx)
         if existing is None:
-            created = MapObjectState.create_surface(ctx.coord, object_type, scale=initial_scale)
+            created = MapObjectState.create_surface(
+                ctx.coord,
+                object_type,
+                object_id=ctx.world.allocate_object_id(),
+                scale=initial_scale,
+            )
             ctx.sector.set_object(created)
-            emit_executed_event(
-                ctx,
+            emit_object_change(
+                ctx.world.events,
+                sector_id=ctx.sector.sector_id,
+                sector_name=ctx.sector.name,
+                coord=ctx.coord,
                 object_id=created.object_id,
                 object_type=created.object_type,
-                before_scale=None,
+                action=ObjectChangeAction.CREATED,
+                cause=ObjectChangeCause.COMMAND,
                 after_scale=created.scale,
+                command_code=ctx.reservation.command_code,
             )
             return
         before_scale = existing.scale or 0
         existing.scale = min(max_scale, before_scale + upgrade_step)
-        emit_executed_event(
-            ctx,
+        emit_object_change(
+            ctx.world.events,
+            sector_id=ctx.sector.sector_id,
+            sector_name=ctx.sector.name,
+            coord=ctx.coord,
             object_id=existing.object_id,
             object_type=existing.object_type,
+            action=ObjectChangeAction.UPDATED,
+            cause=ObjectChangeCause.COMMAND,
             before_scale=before_scale,
             after_scale=existing.scale,
+            command_code=ctx.reservation.command_code,
         )
 
     return _execute

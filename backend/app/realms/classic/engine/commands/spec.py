@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from app.core.hex import OffsetCoord
 from app.realms.classic.engine.state import ClassicWorldState, ReservationState, SectorState
-from app.realms.classic.logs.formatter import emit_command_executed
+from app.realms.classic.logs.formatter import emit_command_execute
 
 
 class CheckReason(StrEnum):
@@ -104,20 +104,12 @@ def evaluate_command(spec: CommandSpec, ctx: CommandExecContext) -> CheckResult:
     return CheckResult(ok=True)
 
 
-def emit_executed_event(
+def emit_command_execute_event(
     ctx: CommandExecContext,
     *,
-    object_id: str | None = None,
-    object_type: str | None = None,
-    removed_object_id: str | None = None,
-    removed_object_type: str | None = None,
-    before_terrain: str | None = None,
-    after_terrain: str | None = None,
-    before_scale: int | None = None,
-    after_scale: int | None = None,
     extra_metadata: Mapping[str, object] | None = None,
 ) -> None:
-    """実行コンテキストからコマンド成功イベントを発行する。"""
+    """実行コンテキストからコマンド実行イベント（``command_execute``）を発行する。"""
     command_code = ctx.reservation.command_code
     master = ctx.world.command_masters.get(command_code)
     command_name = master.name if master is not None else None
@@ -125,7 +117,7 @@ def emit_executed_event(
     params: dict[str, object] | None = (
         dict(ctx.reservation.params) if ctx.reservation.params is not None else None
     )
-    emit_command_executed(
+    emit_command_execute(
         ctx.world.events,
         sector_id=ctx.sector.sector_id,
         sector_name=ctx.sector.name,
@@ -135,14 +127,6 @@ def emit_executed_event(
         cost=ctx.cost,
         coord=ctx.coord,
         params=params,
-        object_id=object_id,
-        object_type=object_type,
-        removed_object_id=removed_object_id,
-        removed_object_type=removed_object_type,
-        before_terrain=before_terrain,
-        after_terrain=after_terrain,
-        before_scale=before_scale,
-        after_scale=after_scale,
         extra_metadata=extra_metadata,
     )
 

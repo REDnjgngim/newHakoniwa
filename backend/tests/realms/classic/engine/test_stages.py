@@ -31,7 +31,8 @@ from app.realms.classic.engine.stages import (
 )
 from app.realms.classic.logs.events import (
     ClassicEventType,
-    PopulationChangeCause,
+    ObjectChangeAction,
+    ObjectChangeCause,
     ResourceChangeCause,
     ResourceType,
 )
@@ -146,7 +147,7 @@ def test_tile_growth_food_shortage_priority_and_town_removal() -> None:
     sector.attraction_active_this_turn = True
     sector.set_object(
         MapObjectState(
-            object_id="small-town",
+            object_id=1,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -168,7 +169,7 @@ def test_tile_growth_attracted_city_and_woods_and_oil_field() -> None:
         sector = make_sector(1, width=2, height=2, default_terrain="sea", funds=0, food=1000)
         sector.set_object(
             MapObjectState(
-                object_id="oil-1",
+                object_id=2,
                 layer_id=SURFACE_LAYER_ID,
                 coord_x=0,
                 coord_y=0,
@@ -188,7 +189,7 @@ def test_tile_growth_attracted_city_and_woods_and_oil_field() -> None:
     sector2.attraction_active_this_turn = True
     sector2.set_object(
         MapObjectState(
-            object_id="city-1",
+            object_id=3,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -198,7 +199,7 @@ def test_tile_growth_attracted_city_and_woods_and_oil_field() -> None:
     )
     sector2.set_object(
         MapObjectState(
-            object_id="woods-1",
+            object_id=4,
             layer_id=SURFACE_LAYER_ID,
             coord_x=1,
             coord_y=0,
@@ -226,7 +227,7 @@ def test_tile_growth_prevents_same_turn_natural_town_chain() -> None:
         sector = make_sector(1, width=4, height=1, default_terrain="plains", food=1000)
         sector.set_object(
             MapObjectState(
-                object_id="farm-0",
+                object_id=5,
                 layer_id=SURFACE_LAYER_ID,
                 coord_x=0,
                 coord_y=0,
@@ -247,7 +248,7 @@ def test_turn_settlement_converts_excess_food_before_capping_funds_and_recalcula
     sector.set_terrain(OffsetCoord(1, 0), "shallow")
     sector.set_object(
         MapObjectState(
-            object_id="t1",
+            object_id=6,
             layer_id=SURFACE_LAYER_ID,
             coord_x=2,
             coord_y=0,
@@ -257,7 +258,7 @@ def test_turn_settlement_converts_excess_food_before_capping_funds_and_recalcula
     )
     sector.set_object(
         MapObjectState(
-            object_id="f1",
+            object_id=7,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=1,
@@ -267,7 +268,7 @@ def test_turn_settlement_converts_excess_food_before_capping_funds_and_recalcula
     )
     sector.set_object(
         MapObjectState(
-            object_id="fac1",
+            object_id=8,
             layer_id=SURFACE_LAYER_ID,
             coord_x=1,
             coord_y=1,
@@ -334,7 +335,7 @@ def test_full_turn_pipeline_and_extension_hooks_execute_in_unified_order() -> No
     sector = make_sector(1, width=3, height=3, default_terrain="plains", funds=500, food=5000)
     sector.set_object(
         MapObjectState(
-            object_id="town-1",
+            object_id=9,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -385,7 +386,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     s_vanish = make_sector(1, width=1, height=1, food=0)
     s_vanish.set_object(
         MapObjectState(
-            object_id="town-vanish",
+            object_id=10,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -397,18 +398,20 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     execute_tile_growth(w_vanish, [1])
     assert len(w_vanish.events.drafts) == 1
     vanished = w_vanish.events.drafts[0]
-    assert vanished.event_type == ClassicEventType.TOWN_VANISHED
-    assert vanished.metadata["object_id"] == "town-vanish"
+    assert vanished.event_type == ClassicEventType.OBJECT_CHANGE
+    assert vanished.metadata["object_id"] == 10
     assert vanished.metadata["object_type"] == "town"
+    assert vanished.metadata["action"] == ObjectChangeAction.REMOVED
     assert vanished.metadata["coord"] == {"x": 0, "y": 0}
     assert vanished.metadata["before_scale"] == 100
-    assert vanished.metadata["cause"] == PopulationChangeCause.FOOD_SHORTAGE
+    assert vanished.metadata["after_scale"] == 0
+    assert vanished.metadata["cause"] == ObjectChangeCause.FOOD_SHORTAGE
 
     # 2. 人口増加（通常成長 / 誘致成長）および変化なし都市・上限到達森の非発行
     s_pop = make_sector(1, width=2, height=1, food=1000)
     s_pop.set_object(
         MapObjectState(
-            object_id="town-nat",
+            object_id=11,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -418,7 +421,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     )
     s_pop.set_object(
         MapObjectState(
-            object_id="woods-max",
+            object_id=12,
             layer_id=SURFACE_LAYER_ID,
             coord_x=1,
             coord_y=0,
@@ -428,24 +431,29 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     )
     w_pop = make_world([s_pop], seed=1)
     execute_tile_growth(w_pop, [1])
-    pop_drafts = [d for d in w_pop.events.drafts if d.event_type != ClassicEventType.TOWN_SPAWNED]
+    pop_drafts = [
+        d
+        for d in w_pop.events.drafts
+        if d.event_type == ClassicEventType.OBJECT_CHANGE
+        and d.metadata.get("cause") != ObjectChangeCause.NATURAL_SPAWN
+    ]
     assert len(pop_drafts) == 1
-    assert pop_drafts[0].event_type == ClassicEventType.POPULATION_CHANGE
-    assert pop_drafts[0].metadata["object_id"] == "town-nat"
+    assert pop_drafts[0].metadata["object_id"] == 11
     assert pop_drafts[0].metadata["object_type"] == "town"
+    assert pop_drafts[0].metadata["action"] == ObjectChangeAction.UPDATED
     assert pop_drafts[0].metadata["coord"] == {"x": 0, "y": 0}
-    assert pop_drafts[0].metadata["cause"] == PopulationChangeCause.NATURAL_GROWTH
+    assert pop_drafts[0].metadata["cause"] == ObjectChangeCause.NATURAL_GROWTH
     before_scale = pop_drafts[0].metadata["before_scale"]
     after_scale = pop_drafts[0].metadata["after_scale"]
     assert isinstance(before_scale, int) and isinstance(after_scale, int)
     assert pop_drafts[0].metadata["delta"] == after_scale - before_scale
-    assert all(d.event_type != ClassicEventType.WOODS_GROWTH for d in w_pop.events.drafts)
+    assert all(d.metadata.get("object_type") != "woods" for d in w_pop.events.drafts)
 
     # 変化なし都市（非誘致・都市閾値以上）と上限森は一切発行しない
     s_stable = make_sector(1, width=2, height=1, default_terrain="wasteland", food=1000)
     s_stable.set_object(
         MapObjectState(
-            object_id="city-stable",
+            object_id=13,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -455,7 +463,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     )
     s_stable.set_object(
         MapObjectState(
-            object_id="woods-max-2",
+            object_id=14,
             layer_id=SURFACE_LAYER_ID,
             coord_x=1,
             coord_y=0,
@@ -472,7 +480,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     s_attract.attraction_active_this_turn = True
     s_attract.set_object(
         MapObjectState(
-            object_id="town-att",
+            object_id=15,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -482,7 +490,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     )
     s_attract.set_object(
         MapObjectState(
-            object_id="woods-grow",
+            object_id=16,
             layer_id=SURFACE_LAYER_ID,
             coord_x=1,
             coord_y=0,
@@ -492,13 +500,15 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     )
     w_attract = make_world([s_attract], seed=2)
     execute_tile_growth(w_attract, [1])
-    by_type = {d.event_type: d for d in w_attract.events.drafts}
-    assert by_type[ClassicEventType.POPULATION_CHANGE].metadata["cause"] == (
-        PopulationChangeCause.ATTRACTED_GROWTH
-    )
-    woods_ev = by_type[ClassicEventType.WOODS_GROWTH]
-    assert woods_ev.metadata["object_id"] == "woods-grow"
+    by_obj = {str(d.metadata["object_type"]): d for d in w_attract.events.drafts}
+    assert by_obj["town"].event_type == ClassicEventType.OBJECT_CHANGE
+    assert by_obj["town"].metadata["action"] == ObjectChangeAction.UPDATED
+    assert by_obj["town"].metadata["cause"] == ObjectChangeCause.ATTRACTED_GROWTH
+    woods_ev = by_obj["woods"]
+    assert woods_ev.event_type == ClassicEventType.OBJECT_CHANGE
+    assert woods_ev.metadata["object_id"] == 16
     assert woods_ev.metadata["object_type"] == "woods"
+    assert woods_ev.metadata["action"] == ObjectChangeAction.UPDATED
     assert woods_ev.metadata["coord"] == {"x": 1, "y": 0}
     assert woods_ev.metadata["before_scale"] == 19950
     assert woods_ev.metadata["after_scale"] == WOODS_MAX_SCALE
@@ -509,7 +519,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
         s_spawn = make_sector(1, width=2, height=1, default_terrain="plains", food=1000)
         s_spawn.set_object(
             MapObjectState(
-                object_id="farm-anchor",
+                object_id=17,
                 layer_id=SURFACE_LAYER_ID,
                 coord_x=0,
                 coord_y=0,
@@ -524,11 +534,13 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
             spawn_seed = candidate
             assert len(w_spawn.events.drafts) == 1
             ev = w_spawn.events.drafts[0]
-            assert ev.event_type == ClassicEventType.TOWN_SPAWNED
+            assert ev.event_type == ClassicEventType.OBJECT_CHANGE
             assert ev.metadata["object_id"] == spawned_obj.object_id
             assert ev.metadata["object_type"] == "town"
+            assert ev.metadata["action"] == ObjectChangeAction.CREATED
+            assert ev.metadata["cause"] == ObjectChangeCause.NATURAL_SPAWN
             assert ev.metadata["coord"] == {"x": 1, "y": 0}
-            assert ev.metadata["scale"] == TOWN_INITIAL_SCALE
+            assert ev.metadata["after_scale"] == TOWN_INITIAL_SCALE
             break
     assert spawn_seed is not None or NATURAL_TOWN_SPAWN_PERMILLE == 0
 
@@ -537,7 +549,7 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     s_oil = make_sector(1, width=1, height=1, default_terrain="sea", funds=0, food=1000)
     s_oil.set_object(
         MapObjectState(
-            object_id="oil-ev",
+            object_id=18,
             layer_id=SURFACE_LAYER_ID,
             coord_x=0,
             coord_y=0,
@@ -552,12 +564,14 @@ def test_tile_growth_emits_town_woods_and_oil_events() -> None:
     assert oil_income.metadata["resource_type"] == ResourceType.FUNDS
     assert oil_income.metadata["delta"] == OIL_FIELD_INCOME_FUNDS
     assert oil_income.metadata["cause"] == ResourceChangeCause.OIL_FIELD_INCOME
-    assert oil_income.metadata["object_id"] == "oil-ev"
+    assert oil_income.metadata["object_id"] == 18
     assert oil_income.metadata["object_type"] == "oil_field"
     assert oil_income.metadata["coord"] == {"x": 0, "y": 0}
-    assert oil_depleted.event_type == ClassicEventType.OIL_FIELD_DEPLETED
-    assert oil_depleted.metadata["object_id"] == "oil-ev"
+    assert oil_depleted.event_type == ClassicEventType.OBJECT_CHANGE
+    assert oil_depleted.metadata["object_id"] == 18
     assert oil_depleted.metadata["object_type"] == "oil_field"
+    assert oil_depleted.metadata["action"] == ObjectChangeAction.REMOVED
+    assert oil_depleted.metadata["cause"] == ObjectChangeCause.DEPLETION
     assert oil_depleted.metadata["coord"] == {"x": 0, "y": 0}
     assert oil_income.action_id == oil_depleted.action_id
 

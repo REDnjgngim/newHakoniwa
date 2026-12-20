@@ -6,7 +6,8 @@ from app.core.events import EventCollector, EventDraft, EventVisibility
 from app.core.hex import OffsetCoord
 from app.realms.classic.logs.events import (
     ClassicEventType,
-    PopulationChangeCause,
+    ObjectChangeAction,
+    ObjectChangeCause,
     ResourceChangeCause,
     ResourceType,
     TerrainChangeCause,
@@ -83,7 +84,7 @@ def _add_if_present(metadata: dict[str, object], key: str, value: object) -> Non
         metadata[key] = value
 
 
-def emit_command_executed(
+def emit_command_execute(
     collector: EventCollector,
     *,
     sector_id: int,
@@ -94,17 +95,9 @@ def emit_command_executed(
     cost: int,
     coord: OffsetCoord | None = None,
     params: Mapping[str, object] | None = None,
-    object_id: str | None = None,
-    object_type: str | None = None,
-    removed_object_id: str | None = None,
-    removed_object_type: str | None = None,
-    before_terrain: str | None = None,
-    after_terrain: str | None = None,
-    before_scale: int | None = None,
-    after_scale: int | None = None,
     extra_metadata: Mapping[str, object] | None = None,
 ) -> EventDraft:
-    """コマンド成功イベントを発行する。"""
+    """コマンド実行イベント（``command_execute``）を発行する。"""
     island = resolve_sector_name(sector_name)
     label = get_command_label(command_code, command_name)
     text = f"{island}{_format_coord(coord)}で{label}が行われました。"
@@ -118,21 +111,13 @@ def emit_command_executed(
         metadata["coord"] = _coord_to_metadata(coord)
     if params is not None:
         metadata["params"] = dict(params)
-    _add_if_present(metadata, "object_id", object_id)
-    _add_if_present(metadata, "object_type", object_type)
-    _add_if_present(metadata, "removed_object_id", removed_object_id)
-    _add_if_present(metadata, "removed_object_type", removed_object_type)
-    _add_if_present(metadata, "before_terrain", before_terrain)
-    _add_if_present(metadata, "after_terrain", after_terrain)
-    _add_if_present(metadata, "before_scale", before_scale)
-    _add_if_present(metadata, "after_scale", after_scale)
     if extra_metadata is not None:
         for key, value in extra_metadata.items():
             _add_if_present(metadata, key, value)
 
     return collector.emit(
         sector_id=sector_id,
-        event_type=ClassicEventType.COMMAND_EXECUTED,
+        event_type=ClassicEventType.COMMAND_EXECUTE,
         text=text,
         metadata=metadata,
     )
@@ -149,7 +134,7 @@ def emit_command_skipped(
     command_type: str | None = None,
     coord: OffsetCoord | None = None,
 ) -> EventDraft:
-    """コマンドスキップイベントを発行する。"""
+    """コマンドスキップイベント（``command_skipped``）を発行する。"""
     island = resolve_sector_name(sector_name)
     label = get_command_label(command_code, command_name)
     reason_label = get_skip_reason_label(reason)
@@ -171,35 +156,6 @@ def emit_command_skipped(
     )
 
 
-def emit_buried_treasure(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    command_code: str,
-    amount: int,
-    coord: OffsetCoord | None = None,
-) -> EventDraft:
-    """埋蔵金発見イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    command_label = get_command_label(command_code)
-    text = f"{island}での{command_label}中に、{amount:,}億円もの埋蔵金が発見されました。"
-
-    metadata: dict[str, object] = {
-        "command_code": command_code,
-        "amount": amount,
-    }
-    if coord is not None:
-        metadata["coord"] = _coord_to_metadata(coord)
-
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.BURIED_TREASURE,
-        text=text,
-        metadata=metadata,
-    )
-
-
 def emit_terrain_change(
     collector: EventCollector,
     *,
@@ -209,20 +165,20 @@ def emit_terrain_change(
     before_terrain: str,
     after_terrain: str,
     cause: str,
-    removed_object_id: str | None = None,
-    removed_object_type: str | None = None,
+    command_code: str | None = None,
 ) -> EventDraft:
-    """副次的な地形変化イベントを発行する。"""
+    """地形変化イベント（``terrain_change``）を発行する。"""
     island = resolve_sector_name(sector_name)
     before_label = get_terrain_label(before_terrain)
     after_label = get_terrain_label(after_terrain)
+    coord_text = _format_coord(coord)
+
     if cause == TerrainChangeCause.SHALLOW_RULE:
-        text = (
-            f"{island}{_format_coord(coord)}の{before_label}は"
-            f"浅瀬の法則により{after_label}になりました。"
-        )
+        text = f"{island}{coord_text}の{before_label}は浅瀬の法則により{after_label}になりました。"
+    elif cause == TerrainChangeCause.COMMAND:
+        text = f"{island}{coord_text}が{after_label}になりました。"
     else:
-        text = f"{island}{_format_coord(coord)}の{before_label}が{after_label}に変化しました。"
+        text = f"{island}{coord_text}の{before_label}が{after_label}に変化しました。"
 
     metadata: dict[str, object] = {
         "coord": _coord_to_metadata(coord),
@@ -230,8 +186,7 @@ def emit_terrain_change(
         "after_terrain": after_terrain,
         "cause": cause,
     }
-    _add_if_present(metadata, "removed_object_id", removed_object_id)
-    _add_if_present(metadata, "removed_object_type", removed_object_type)
+    _add_if_present(metadata, "command_code", command_code)
 
     return collector.emit(
         sector_id=sector_id,
@@ -241,210 +196,142 @@ def emit_terrain_change(
     )
 
 
-def emit_oil_field_discovered(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    object_type: str = ObjectType.OIL_FIELD,
-) -> EventDraft:
-    """海底油田発見イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    text = f"{island}{_format_coord(coord)}の掘削により海底油田が発見されました。"
-    metadata: dict[str, object] = {
-        "coord": _coord_to_metadata(coord),
-        "object_id": object_id,
-        "object_type": object_type,
-    }
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.OIL_FIELD_DISCOVERED,
-        text=text,
-        metadata=metadata,
-    )
-
-
-def emit_oil_field_depleted(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    object_type: str = ObjectType.OIL_FIELD,
-) -> EventDraft:
-    """海底油田枯渇イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    text = f"{island}{_format_coord(coord)}の海底油田が枯渇しました。"
-    metadata: dict[str, object] = {
-        "coord": _coord_to_metadata(coord),
-        "object_id": object_id,
-        "object_type": object_type,
-    }
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.OIL_FIELD_DEPLETED,
-        text=text,
-        metadata=metadata,
-    )
-
-
-def emit_town_spawned(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    scale: int,
-    object_type: str = ObjectType.TOWN,
-) -> EventDraft:
-    """自然村発生イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    text = f"{island}{_format_coord(coord)}の平地が住民によって開拓されました。"
-    metadata: dict[str, object] = {
-        "coord": _coord_to_metadata(coord),
-        "object_id": object_id,
-        "object_type": object_type,
-        "scale": scale,
-    }
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.TOWN_SPAWNED,
-        text=text,
-        metadata=metadata,
-    )
-
-
-def emit_town_vanished(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    before_scale: int,
+def _format_object_created_text(
+    island: str,
+    coord_text: str,
+    object_type: str,
+    object_label: str,
     cause: str,
-    object_type: str = ObjectType.TOWN,
+    after_scale: int | None,
+) -> str:
+    if cause == ObjectChangeCause.NATURAL_SPAWN and object_type == ObjectType.TOWN:
+        return f"{island}{coord_text}の平地が住民によって開拓されました。"
+    if cause == ObjectChangeCause.EXCAVATION and object_type == ObjectType.OIL_FIELD:
+        return f"{island}{coord_text}の掘削により海底油田が発見されました。"
+    if after_scale is not None:
+        return f"{island}{coord_text}に{object_label}が建設されました（規模 {after_scale:,}）。"
+    return f"{island}{coord_text}に{object_label}が出現しました。"
+
+
+def _format_object_removed_text(
+    island: str,
+    coord_text: str,
+    object_type: str,
+    object_label: str,
+    cause: str,
+    command_code: str | None,
+) -> str:
+    if cause == ObjectChangeCause.DEPLETION and object_type == ObjectType.OIL_FIELD:
+        return f"{island}{coord_text}の海底油田が枯渇しました。"
+    if cause == ObjectChangeCause.FOOD_SHORTAGE and object_type == ObjectType.TOWN:
+        return f"{island}{coord_text}の{object_label}は食料不足により消滅しました。"
+    if cause == ObjectChangeCause.SHALLOW_RULE:
+        return f"{island}{coord_text}の{object_label}は浅瀬の法則により撤去されました。"
+    if cause == ObjectChangeCause.COMMAND and command_code is not None:
+        command_label = get_command_label(command_code)
+        return f"{island}{coord_text}の{object_label}が{command_label}により撤去されました。"
+    return f"{island}{coord_text}の{object_label}は消滅しました。"
+
+
+def _format_object_updated_text(
+    island: str,
+    coord_text: str,
+    object_type: str,
+    object_label: str,
+    cause: str,
+    before_scale: int | None,
+    after_scale: int | None,
+) -> str:
+    if before_scale is not None and after_scale is not None:
+        delta = after_scale - before_scale
+        abs_delta = abs(delta)
+        if object_type == ObjectType.TOWN:
+            if delta > 0 and cause == ObjectChangeCause.ATTRACTED_GROWTH:
+                return (
+                    f"{island}{coord_text}の{object_label}が誘致により"
+                    f"{abs_delta:,}人増加しました（{after_scale:,}人）。"
+                )
+            if delta > 0:
+                return (
+                    f"{island}{coord_text}の{object_label}で人口が"
+                    f"{abs_delta:,}人増加しました（{after_scale:,}人）。"
+                )
+            if delta < 0 and cause == ObjectChangeCause.FOOD_SHORTAGE:
+                return (
+                    f"{island}{coord_text}の{object_label}で食料不足により人口が"
+                    f"{abs_delta:,}人減少しました（{after_scale:,}人）。"
+                )
+            if delta < 0:
+                return (
+                    f"{island}{coord_text}の{object_label}で人口が"
+                    f"{abs_delta:,}人減少しました（{after_scale:,}人）。"
+                )
+        if object_type == ObjectType.WOODS:
+            return (
+                f"{island}{coord_text}の{object_label}が成長しました"
+                f"（{before_scale:,}本 → {after_scale:,}本）。"
+            )
+        return (
+            f"{island}{coord_text}の{object_label}の規模が変化しました"
+            f"（{before_scale:,} → {after_scale:,}）。"
+        )
+    return f"{island}{coord_text}の{object_label}が更新されました。"
+
+
+def emit_object_change(
+    collector: EventCollector,
+    *,
+    sector_id: int,
+    sector_name: str | None,
+    coord: OffsetCoord,
+    object_id: int,
+    object_type: str,
+    action: str,
+    cause: str,
+    before_scale: int | None = None,
+    after_scale: int | None = None,
+    command_code: str | None = None,
 ) -> EventDraft:
-    """村・町・都市消滅イベントを発行する。"""
+    """オブジェクトの生成・更新・撤去イベント（``object_change``）を発行する。"""
     island = resolve_sector_name(sector_name)
     object_label = get_object_label(object_type)
-    if cause == PopulationChangeCause.FOOD_SHORTAGE:
-        text = f"{island}{_format_coord(coord)}の{object_label}は食料不足により消滅しました。"
-    else:
-        text = f"{island}{_format_coord(coord)}の{object_label}は消滅しました。"
-
-    metadata: dict[str, object] = {
-        "coord": _coord_to_metadata(coord),
-        "object_id": object_id,
-        "object_type": object_type,
-        "before_scale": before_scale,
-        "cause": cause,
-    }
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.TOWN_VANISHED,
-        text=text,
-        metadata=metadata,
-    )
-
-
-def emit_population_change(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    before_scale: int,
-    after_scale: int,
-    cause: str,
-    object_type: str = ObjectType.TOWN,
-) -> EventDraft:
-    """村・町・都市の人口増減イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    object_label = get_object_label(object_type)
-    delta = after_scale - before_scale
-    abs_delta = abs(delta)
     coord_text = _format_coord(coord)
 
-    if delta > 0 and cause == PopulationChangeCause.ATTRACTED_GROWTH:
-        text = (
-            f"{island}{coord_text}の{object_label}が誘致により"
-            f"{abs_delta:,}人増加しました（{after_scale:,}人）。"
+    if action == ObjectChangeAction.CREATED:
+        text = _format_object_created_text(
+            island, coord_text, object_type, object_label, cause, after_scale
         )
-    elif delta > 0:
-        text = (
-            f"{island}{coord_text}の{object_label}で人口が"
-            f"{abs_delta:,}人増加しました（{after_scale:,}人）。"
+        delta = after_scale
+    elif action == ObjectChangeAction.REMOVED:
+        text = _format_object_removed_text(
+            island, coord_text, object_type, object_label, cause, command_code
         )
-    elif delta < 0 and cause == PopulationChangeCause.FOOD_SHORTAGE:
-        text = (
-            f"{island}{coord_text}の{object_label}で食料不足により人口が"
-            f"{abs_delta:,}人減少しました（{after_scale:,}人）。"
-        )
-    elif delta < 0:
-        text = (
-            f"{island}{coord_text}の{object_label}で人口が"
-            f"{abs_delta:,}人減少しました（{after_scale:,}人）。"
-        )
+        delta = -before_scale if before_scale is not None else None
     else:
-        text = (
-            f"{island}{coord_text}の{object_label}の人口に変化はありませんでした"
-            f"（{after_scale:,}人）。"
+        text = _format_object_updated_text(
+            island, coord_text, object_type, object_label, cause, before_scale, after_scale
+        )
+        delta = (
+            after_scale - before_scale
+            if before_scale is not None and after_scale is not None
+            else None
         )
 
     metadata: dict[str, object] = {
         "coord": _coord_to_metadata(coord),
         "object_id": object_id,
         "object_type": object_type,
-        "before_scale": before_scale,
-        "after_scale": after_scale,
-        "delta": delta,
+        "action": action,
         "cause": cause,
     }
+    _add_if_present(metadata, "before_scale", before_scale)
+    _add_if_present(metadata, "after_scale", after_scale)
+    _add_if_present(metadata, "delta", delta)
+    _add_if_present(metadata, "command_code", command_code)
+
     return collector.emit(
         sector_id=sector_id,
-        event_type=ClassicEventType.POPULATION_CHANGE,
-        text=text,
-        metadata=metadata,
-    )
-
-
-def emit_woods_growth(
-    collector: EventCollector,
-    *,
-    sector_id: int,
-    sector_name: str | None,
-    coord: OffsetCoord,
-    object_id: str,
-    before_scale: int,
-    after_scale: int,
-    object_type: str = ObjectType.WOODS,
-) -> EventDraft:
-    """森の成長イベントを発行する。"""
-    island = resolve_sector_name(sector_name)
-    object_label = get_object_label(object_type)
-    delta = after_scale - before_scale
-    text = (
-        f"{island}{_format_coord(coord)}の{object_label}が成長しました"
-        f"（{before_scale:,}本 → {after_scale:,}本）。"
-    )
-
-    metadata: dict[str, object] = {
-        "coord": _coord_to_metadata(coord),
-        "object_id": object_id,
-        "object_type": object_type,
-        "before_scale": before_scale,
-        "after_scale": after_scale,
-        "delta": delta,
-    }
-    return collector.emit(
-        sector_id=sector_id,
-        event_type=ClassicEventType.WOODS_GROWTH,
+        event_type=ClassicEventType.OBJECT_CHANGE,
         text=text,
         metadata=metadata,
     )
@@ -461,15 +348,26 @@ def emit_resource_change(
     cause: str,
     visibility: EventVisibility = EventVisibility.PUBLIC,
     coord: OffsetCoord | None = None,
-    object_id: str | None = None,
+    object_id: int | None = None,
     object_type: str | None = None,
     extra_metadata: Mapping[str, object] | None = None,
 ) -> EventDraft:
-    """資金・食料の変動イベントを発行する。"""
+    """資金・食料の変動イベント（``resource_change``）を発行する。"""
     island = resolve_sector_name(sector_name)
     abs_delta = abs(delta)
 
-    if cause == ResourceChangeCause.FOOD_PRODUCTION:
+    if cause == ResourceChangeCause.BURIED_TREASURE:
+        raw_command_code = extra_metadata.get("command_code") if extra_metadata else None
+        command_label = (
+            get_command_label(raw_command_code) if isinstance(raw_command_code, str) else "整地"
+        )
+        text = f"{island}での{command_label}中に、{abs_delta:,}億円もの埋蔵金が発見されました。"
+    elif cause == ResourceChangeCause.EXPORT_FOOD:
+        if resource_type == ResourceType.FUNDS:
+            text = f"{island}で食料輸出により{abs_delta:,}億円を得ました。"
+        else:
+            text = f"{island}で{abs_delta:,}トンの食料を輸出しました。"
+    elif cause == ResourceChangeCause.FOOD_PRODUCTION:
         text = f"{island}で{abs_delta:,}トンの食料が生産されました。"
     elif cause == ResourceChangeCause.FOOD_CONSUMPTION:
         text = f"{island}で{abs_delta:,}トンもの食料が消費されました。"

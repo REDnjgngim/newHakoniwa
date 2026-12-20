@@ -8,23 +8,18 @@ from app.core.events import EventCollector, EventVisibility
 from app.core.hex import OffsetCoord
 from app.realms.classic.logs.events import (
     ClassicEventType,
-    PopulationChangeCause,
+    ObjectChangeAction,
+    ObjectChangeCause,
     ResourceChangeCause,
     ResourceType,
     TerrainChangeCause,
 )
 from app.realms.classic.logs.formatter import (
-    emit_buried_treasure,
-    emit_command_executed,
+    emit_command_execute,
     emit_command_skipped,
-    emit_oil_field_depleted,
-    emit_oil_field_discovered,
-    emit_population_change,
+    emit_object_change,
     emit_resource_change,
     emit_terrain_change,
-    emit_town_spawned,
-    emit_town_vanished,
-    emit_woods_growth,
     get_command_label,
     get_object_label,
     get_skip_reason_label,
@@ -34,7 +29,7 @@ from app.realms.classic.logs.formatter import (
 
 
 def _new_collector() -> EventCollector:
-    return EventCollector(action_id_factory=lambda: "act_fmt")
+    return EventCollector(action_id_factory=lambda: 1)
 
 
 def test_resolve_sector_name_and_label_helpers() -> None:
@@ -68,12 +63,23 @@ def test_resolve_sector_name_and_label_helpers() -> None:
     assert get_skip_reason_label("other") == "other"
 
 
-def test_emit_command_executed_and_skipped() -> None:
-    """command_executed と command_skipped のテキストおよび metadata を確認する。"""
+def test_event_type_enum_is_organized_into_five_categories() -> None:
+    """ClassicEventType が 5 カテゴリに整理されていることを確認する。"""
+    assert [member.value for member in ClassicEventType] == [
+        "command_execute",
+        "command_skipped",
+        "terrain_change",
+        "object_change",
+        "resource_change",
+    ]
+
+
+def test_emit_command_execute_and_skipped() -> None:
+    """command_execute と command_skipped のテキストおよび metadata を確認する。"""
     collector = _new_collector()
     coord = OffsetCoord(x=8, y=7)
 
-    executed = emit_command_executed(
+    executed = emit_command_execute(
         collector,
         sector_id=1,
         sector_name="七夕島",
@@ -83,17 +89,9 @@ def test_emit_command_executed_and_skipped() -> None:
         cost=5,
         coord=coord,
         params={"amount": 1},
-        object_id="obj_new",
-        object_type="farm",
-        removed_object_id="obj_old",
-        removed_object_type="woods",
-        before_terrain="wasteland",
-        after_terrain="plains",
-        before_scale=10,
-        after_scale=20,
         extra_metadata={"note": "ok", "ignored": None},
     )
-    assert executed.event_type == ClassicEventType.COMMAND_EXECUTED
+    assert executed.event_type == ClassicEventType.COMMAND_EXECUTE
     assert executed.text == "七夕島(8, 7)で整地が行われました。"
     assert executed.metadata == {
         "command_code": "LEVELING",
@@ -101,20 +99,11 @@ def test_emit_command_executed_and_skipped() -> None:
         "cost": 5,
         "coord": {"x": 8, "y": 7},
         "params": {"amount": 1},
-        "object_id": "obj_new",
-        "object_type": "farm",
-        "removed_object_id": "obj_old",
-        "removed_object_type": "woods",
-        "before_terrain": "wasteland",
-        "after_terrain": "plains",
-        "before_scale": 10,
-        "after_scale": 20,
         "note": "ok",
     }
     assert executed.visibility == EventVisibility.PUBLIC
 
-    # 座標なし・最小指定では None の任意キーを含めない
-    minimal = emit_command_executed(
+    minimal = emit_command_execute(
         collector,
         sector_id=1,
         sector_name="",
@@ -158,28 +147,32 @@ def test_emit_command_executed_and_skipped() -> None:
     json.dumps([d.metadata for d in collector.drafts])
 
 
-def test_emit_command_side_effect_events() -> None:
-    """埋蔵金・地形変化・海底油田発見/枯渇イベントを確認する。"""
+def test_emit_terrain_change() -> None:
+    """terrain_change の各要因テキストと metadata を確認する。"""
     collector = _new_collector()
     coord = OffsetCoord(x=4, y=5)
 
-    treasure = emit_buried_treasure(
+    cmd_terrain = emit_terrain_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
-        command_code="LEVELING",
-        amount=411,
         coord=coord,
+        before_terrain="wasteland",
+        after_terrain="plains",
+        cause=TerrainChangeCause.COMMAND,
+        command_code="LEVELING",
     )
-    assert treasure.event_type == ClassicEventType.BURIED_TREASURE
-    assert treasure.text == "七夕島での整地中に、411億円もの埋蔵金が発見されました。"
-    assert treasure.metadata == {
-        "command_code": "LEVELING",
-        "amount": 411,
+    assert cmd_terrain.event_type == ClassicEventType.TERRAIN_CHANGE
+    assert cmd_terrain.text == "七夕島(4, 5)が平地になりました。"
+    assert cmd_terrain.metadata == {
         "coord": {"x": 4, "y": 5},
+        "before_terrain": "wasteland",
+        "after_terrain": "plains",
+        "cause": "command",
+        "command_code": "LEVELING",
     }
 
-    terrain = emit_terrain_change(
+    shallow = emit_terrain_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
@@ -187,21 +180,12 @@ def test_emit_command_side_effect_events() -> None:
         before_terrain="sea",
         after_terrain="shallow",
         cause=TerrainChangeCause.SHALLOW_RULE,
-        removed_object_id="obj_oil",
-        removed_object_type="oil_field",
+        command_code="RECLAIM",
     )
-    assert terrain.event_type == ClassicEventType.TERRAIN_CHANGE
-    assert terrain.text == "七夕島(4, 5)の海は浅瀬の法則により浅瀬になりました。"
-    assert terrain.metadata == {
-        "coord": {"x": 4, "y": 5},
-        "before_terrain": "sea",
-        "after_terrain": "shallow",
-        "cause": "shallow_rule",
-        "removed_object_id": "obj_oil",
-        "removed_object_type": "oil_field",
-    }
+    assert shallow.text == "七夕島(4, 5)の海は浅瀬の法則により浅瀬になりました。"
+    assert shallow.metadata["cause"] == "shallow_rule"
 
-    terrain_other = emit_terrain_change(
+    other = emit_terrain_change(
         collector,
         sector_id=1,
         sector_name="",
@@ -210,162 +194,197 @@ def test_emit_command_side_effect_events() -> None:
         after_terrain="plains",
         cause="other_cause",
     )
-    assert terrain_other.text == "島(4, 5)の浅瀬が平地に変化しました。"
-    assert "removed_object_id" not in terrain_other.metadata
-
-    discovered = emit_oil_field_discovered(
-        collector,
-        sector_id=1,
-        sector_name="七夕島",
-        coord=coord,
-        object_id="oil_1",
-    )
-    assert discovered.event_type == ClassicEventType.OIL_FIELD_DISCOVERED
-    assert discovered.text == "七夕島(4, 5)の掘削により海底油田が発見されました。"
-    assert discovered.metadata == {
-        "coord": {"x": 4, "y": 5},
-        "object_id": "oil_1",
-        "object_type": "oil_field",
-    }
-
-    depleted = emit_oil_field_depleted(
-        collector,
-        sector_id=1,
-        sector_name="七夕島",
-        coord=coord,
-        object_id="oil_1",
-    )
-    assert depleted.event_type == ClassicEventType.OIL_FIELD_DEPLETED
-    assert depleted.text == "七夕島(4, 5)の海底油田が枯渇しました。"
-    assert depleted.metadata == {
-        "coord": {"x": 4, "y": 5},
-        "object_id": "oil_1",
-        "object_type": "oil_field",
-    }
+    assert other.text == "島(4, 5)の浅瀬が平地に変化しました。"
+    assert "command_code" not in other.metadata
 
     json.dumps([d.metadata for d in collector.drafts])
 
 
-def test_emit_growth_and_population_events() -> None:
-    """自然村発生・消滅・人口変動・森成長イベントを確認する。"""
+def test_emit_object_change_variants() -> None:
+    """object_change の生成・更新・撤去テキストおよび metadata を確認する。"""
     collector = _new_collector()
     coord = OffsetCoord(x=11, y=7)
 
-    spawned = emit_town_spawned(
+    spawned = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=coord,
-        object_id="town_1",
-        scale=100,
+        object_id=1,
+        object_type="town",
+        action=ObjectChangeAction.CREATED,
+        cause=ObjectChangeCause.NATURAL_SPAWN,
+        after_scale=100,
     )
-    assert spawned.event_type == ClassicEventType.TOWN_SPAWNED
+    assert spawned.event_type == ClassicEventType.OBJECT_CHANGE
     assert spawned.text == "七夕島(11, 7)の平地が住民によって開拓されました。"
     assert spawned.metadata == {
         "coord": {"x": 11, "y": 7},
-        "object_id": "town_1",
+        "object_id": 1,
         "object_type": "town",
-        "scale": 100,
+        "action": "created",
+        "cause": "natural_spawn",
+        "after_scale": 100,
+        "delta": 100,
     }
 
-    vanished = emit_town_vanished(
+    oil_found = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=OffsetCoord(x=4, y=5),
+        object_id=2,
+        object_type="oil_field",
+        action=ObjectChangeAction.CREATED,
+        cause=ObjectChangeCause.EXCAVATION,
+        command_code="EXCAVATION",
+    )
+    assert oil_found.text == "七夕島(4, 5)の掘削により海底油田が発見されました。"
+    assert "delta" not in oil_found.metadata
+
+    farm_built = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=OffsetCoord(x=2, y=2),
+        object_id=3,
+        object_type="farm",
+        action=ObjectChangeAction.CREATED,
+        cause=ObjectChangeCause.COMMAND,
+        after_scale=10000,
+        command_code="FARM",
+    )
+    assert farm_built.text == "七夕島(2, 2)に農場が建設されました（規模 10,000）。"
+
+    oil_depleted = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=OffsetCoord(x=4, y=5),
+        object_id=2,
+        object_type="oil_field",
+        action=ObjectChangeAction.REMOVED,
+        cause=ObjectChangeCause.DEPLETION,
+    )
+    assert oil_depleted.text == "七夕島(4, 5)の海底油田が枯渇しました。"
+
+    town_vanished = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=coord,
-        object_id="town_1",
+        object_id=1,
+        object_type="town",
+        action=ObjectChangeAction.REMOVED,
+        cause=ObjectChangeCause.FOOD_SHORTAGE,
         before_scale=100,
-        cause=PopulationChangeCause.FOOD_SHORTAGE,
+        after_scale=0,
     )
-    assert vanished.event_type == ClassicEventType.TOWN_VANISHED
-    assert vanished.text == "七夕島(11, 7)の町は食料不足により消滅しました。"
-    assert vanished.metadata == {
-        "coord": {"x": 11, "y": 7},
-        "object_id": "town_1",
-        "object_type": "town",
-        "before_scale": 100,
-        "cause": "food_shortage",
-    }
+    assert town_vanished.text == "七夕島(11, 7)の町は食料不足により消滅しました。"
+    assert town_vanished.metadata["delta"] == -100
 
-    vanished_other = emit_town_vanished(
-        collector,
-        sector_id=1,
-        sector_name="",
-        coord=coord,
-        object_id="town_2",
-        before_scale=50,
-        cause="other",
-    )
-    assert vanished_other.text == "島(11, 7)の町は消滅しました。"
-
-    pop_natural = emit_population_change(
+    cmd_removed = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=coord,
-        object_id="town_1",
+        object_id=4,
+        object_type="woods",
+        action=ObjectChangeAction.REMOVED,
+        cause=ObjectChangeCause.COMMAND,
+        before_scale=500,
+        command_code="LEVELING",
+    )
+    assert cmd_removed.text == "七夕島(11, 7)の森が整地により撤去されました。"
+
+    shallow_removed = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=coord,
+        object_id=5,
+        object_type="oil_field",
+        action=ObjectChangeAction.REMOVED,
+        cause=ObjectChangeCause.SHALLOW_RULE,
+    )
+    assert shallow_removed.text == "七夕島(11, 7)の海底油田は浅瀬の法則により撤去されました。"
+
+    pop_natural = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=coord,
+        object_id=1,
+        object_type="town",
+        action=ObjectChangeAction.UPDATED,
+        cause=ObjectChangeCause.NATURAL_GROWTH,
         before_scale=100,
         after_scale=1200,
-        cause=PopulationChangeCause.NATURAL_GROWTH,
     )
-    assert pop_natural.event_type == ClassicEventType.POPULATION_CHANGE
     assert pop_natural.text == "七夕島(11, 7)の町で人口が1,100人増加しました（1,200人）。"
-    assert pop_natural.metadata == {
-        "coord": {"x": 11, "y": 7},
-        "object_id": "town_1",
-        "object_type": "town",
-        "before_scale": 100,
-        "after_scale": 1200,
-        "delta": 1100,
-        "cause": "natural_growth",
-    }
+    assert pop_natural.metadata["delta"] == 1100
 
-    pop_attracted = emit_population_change(
+    pop_attracted = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=coord,
-        object_id="town_1",
+        object_id=1,
+        object_type="town",
+        action=ObjectChangeAction.UPDATED,
+        cause=ObjectChangeCause.ATTRACTED_GROWTH,
         before_scale=1200,
         after_scale=1500,
-        cause=PopulationChangeCause.ATTRACTED_GROWTH,
     )
     assert pop_attracted.text == "七夕島(11, 7)の町が誘致により300人増加しました（1,500人）。"
 
-    pop_shortage = emit_population_change(
+    pop_shortage = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=coord,
-        object_id="town_1",
+        object_id=1,
+        object_type="town",
+        action=ObjectChangeAction.UPDATED,
+        cause=ObjectChangeCause.FOOD_SHORTAGE,
         before_scale=1500,
         after_scale=1200,
-        cause=PopulationChangeCause.FOOD_SHORTAGE,
     )
     assert (
         pop_shortage.text == "七夕島(11, 7)の町で食料不足により人口が300人減少しました（1,200人）。"
     )
     assert pop_shortage.metadata["delta"] == -300
 
-    woods = emit_woods_growth(
+    woods = emit_object_change(
         collector,
         sector_id=1,
         sector_name="七夕島",
         coord=OffsetCoord(x=1, y=2),
-        object_id="woods_1",
+        object_id=6,
+        object_type="woods",
+        action=ObjectChangeAction.UPDATED,
+        cause=ObjectChangeCause.NATURAL_GROWTH,
         before_scale=100,
         after_scale=200,
     )
-    assert woods.event_type == ClassicEventType.WOODS_GROWTH
     assert woods.text == "七夕島(1, 2)の森が成長しました（100本 → 200本）。"
-    assert woods.metadata == {
-        "coord": {"x": 1, "y": 2},
-        "object_id": "woods_1",
-        "object_type": "woods",
-        "before_scale": 100,
-        "after_scale": 200,
-        "delta": 100,
-    }
+    assert woods.metadata["delta"] == 100
+
+    farm_up = emit_object_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        coord=OffsetCoord(x=2, y=2),
+        object_id=3,
+        object_type="farm",
+        action=ObjectChangeAction.UPDATED,
+        cause=ObjectChangeCause.COMMAND,
+        before_scale=10000,
+        after_scale=12000,
+        command_code="FARM",
+    )
+    assert farm_up.text == "七夕島(2, 2)の農場の規模が変化しました（10,000 → 12,000）。"
+    assert farm_up.metadata["delta"] == 2000
 
     json.dumps([d.metadata for d in collector.drafts])
 
@@ -373,6 +392,53 @@ def test_emit_growth_and_population_events() -> None:
 def test_emit_resource_change_all_causes_and_visibility() -> None:
     """資源変動イベントの各要因・可視性・オブジェクト付与を確認する。"""
     collector = _new_collector()
+
+    treasure = emit_resource_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        resource_type=ResourceType.FUNDS,
+        delta=411,
+        after_value=1411,
+        cause=ResourceChangeCause.BURIED_TREASURE,
+        coord=OffsetCoord(x=8, y=7),
+        extra_metadata={"command_code": "LEVELING"},
+    )
+    assert treasure.event_type == ClassicEventType.RESOURCE_CHANGE
+    assert treasure.text == "七夕島での整地中に、411億円もの埋蔵金が発見されました。"
+    assert treasure.visibility == EventVisibility.PUBLIC
+    assert treasure.metadata == {
+        "resource_type": "funds",
+        "delta": 411,
+        "after_value": 1411,
+        "cause": "buried_treasure",
+        "coord": {"x": 8, "y": 7},
+        "command_code": "LEVELING",
+    }
+
+    export_food = emit_resource_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        resource_type=ResourceType.FOOD,
+        delta=-20000,
+        after_value=10000,
+        cause=ResourceChangeCause.EXPORT_FOOD,
+        extra_metadata={"command_code": "EXPORT_FOOD"},
+    )
+    assert export_food.text == "七夕島で20,000トンの食料を輸出しました。"
+
+    export_funds = emit_resource_change(
+        collector,
+        sector_id=1,
+        sector_name="七夕島",
+        resource_type=ResourceType.FUNDS,
+        delta=20,
+        after_value=1020,
+        cause=ResourceChangeCause.EXPORT_FOOD,
+        extra_metadata={"command_code": "EXPORT_FOOD"},
+    )
+    assert export_funds.text == "七夕島で食料輸出により20億円を得ました。"
 
     food_prod = emit_resource_change(
         collector,
@@ -384,15 +450,8 @@ def test_emit_resource_change_all_causes_and_visibility() -> None:
         cause=ResourceChangeCause.FOOD_PRODUCTION,
         visibility=EventVisibility.SECRET,
     )
-    assert food_prod.event_type == ClassicEventType.RESOURCE_CHANGE
     assert food_prod.text == "七夕島で7,200トンの食料が生産されました。"
     assert food_prod.visibility == EventVisibility.SECRET
-    assert food_prod.metadata == {
-        "resource_type": "food",
-        "delta": 7200,
-        "after_value": 7200,
-        "cause": "food_production",
-    }
 
     food_cons = emit_resource_change(
         collector,
@@ -429,7 +488,7 @@ def test_emit_resource_change_all_causes_and_visibility() -> None:
         after_value=2500,
         cause=ResourceChangeCause.OIL_FIELD_INCOME,
         coord=OffsetCoord(x=3, y=4),
-        object_id="oil_9",
+        object_id=9,
         object_type="oil_field",
     )
     assert oil_inc.text == "七夕島(3, 4)の海底油田から1,000億円の収益がありました。"
@@ -440,7 +499,7 @@ def test_emit_resource_change_all_causes_and_visibility() -> None:
         "after_value": 2500,
         "cause": "oil_field_income",
         "coord": {"x": 3, "y": 4},
-        "object_id": "oil_9",
+        "object_id": 9,
         "object_type": "oil_field",
     }
 
