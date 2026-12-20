@@ -201,40 +201,57 @@ def make_facility_executor(
             return
         existing = ctx.sector.get_object(ctx.coord)
         emit_command_execute_event(ctx)
-        if existing is None:
-            created = MapObjectState.create_surface(
-                ctx.coord,
-                object_type,
-                object_id=ctx.world.allocate_object_id(),
-                scale=initial_scale,
-            )
-            ctx.sector.set_object(created)
+        if existing is not None and existing.object_type == object_type:
+            before_scale = existing.scale or 0
+            existing.scale = min(max_scale, before_scale + upgrade_step)
             emit_object_change(
                 ctx.world.events,
                 sector_id=ctx.sector.sector_id,
                 sector_name=ctx.sector.name,
                 coord=ctx.coord,
-                object_id=created.object_id,
-                object_type=created.object_type,
-                action=ObjectChangeAction.CREATED,
+                object_id=existing.object_id,
+                object_type=existing.object_type,
+                action=ObjectChangeAction.UPDATED,
                 cause=ObjectChangeCause.COMMAND,
-                after_scale=created.scale,
+                before_scale=before_scale,
+                after_scale=existing.scale,
                 command_code=ctx.reservation.command_code,
             )
             return
-        before_scale = existing.scale or 0
-        existing.scale = min(max_scale, before_scale + upgrade_step)
+
+        if existing is not None:
+            removed = ctx.sector.remove_object(ctx.coord)
+            target = removed if removed is not None else existing
+            emit_object_change(
+                ctx.world.events,
+                sector_id=ctx.sector.sector_id,
+                sector_name=ctx.sector.name,
+                coord=ctx.coord,
+                object_id=target.object_id,
+                object_type=target.object_type,
+                action=ObjectChangeAction.REMOVED,
+                cause=ObjectChangeCause.COMMAND,
+                before_scale=target.scale,
+                command_code=ctx.reservation.command_code,
+            )
+
+        created = MapObjectState.create_surface(
+            ctx.coord,
+            object_type,
+            object_id=ctx.world.allocate_object_id(),
+            scale=initial_scale,
+        )
+        ctx.sector.set_object(created)
         emit_object_change(
             ctx.world.events,
             sector_id=ctx.sector.sector_id,
             sector_name=ctx.sector.name,
             coord=ctx.coord,
-            object_id=existing.object_id,
-            object_type=existing.object_type,
-            action=ObjectChangeAction.UPDATED,
+            object_id=created.object_id,
+            object_type=created.object_type,
+            action=ObjectChangeAction.CREATED,
             cause=ObjectChangeCause.COMMAND,
-            before_scale=before_scale,
-            after_scale=existing.scale,
+            after_scale=created.scale,
             command_code=ctx.reservation.command_code,
         )
 

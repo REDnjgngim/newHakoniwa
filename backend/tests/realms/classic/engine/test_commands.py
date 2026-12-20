@@ -261,7 +261,12 @@ def test_excavation_four_terrain_branches_and_oil_field_uniqueness() -> None:
     assert oil_obj.object_type == "oil_field"
     oil_id = oil_obj.object_id
 
-    # 既に油田があるマスでは上書き重複しない
+    # 既に油田があるマスでは評価時に拒否され、直接実行しても上書き重複しない
+    existing_oil_eval = evaluate_command(
+        spec, make_command_context(world, sector, "EXCAVATION", sea_coord, params={"scale": 200})
+    )
+    assert existing_oil_eval.ok is False
+    assert existing_oil_eval.reason == CheckReason.INVALID_OBJECT
     execute_command(
         spec, make_command_context(world, sector, "EXCAVATION", sea_coord, params={"scale": 200})
     )
@@ -269,10 +274,12 @@ def test_excavation_four_terrain_branches_and_oil_field_uniqueness() -> None:
     assert sector.get_object(sea_coord) == oil_obj
     assert oil_obj.object_id == oil_id
 
-    # 掘削に固定の上限はないため、200 の倍数であれば 20000 以上もパラメータ上は有効
+    # 掘削に固定の上限はないため、油田のない海マスで 200 の倍数であれば 20000 以上も有効
+    empty_sea_coord = OffsetCoord(x=4, y=0)
+    sector.set_terrain(empty_sea_coord, "sea")
     sector.funds = 25000
     large_scale_ctx = make_command_context(
-        world, sector, "EXCAVATION", sea_coord, params={"scale": 20000}
+        world, sector, "EXCAVATION", empty_sea_coord, params={"scale": 20000}
     )
     assert evaluate_command(spec, large_scale_ctx).ok is True
 
@@ -736,3 +743,194 @@ def test_fast_command_bundles_executions_and_interrupt_skip_in_same_action_id() 
     assert len({d.action_id for d in drafts}) == 1
     assert drafts[3].metadata["reason"] == str(CheckReason.INSUFFICIENT_FUNDS)
     assert sector.funds == 50
+
+
+@pytest.mark.parametrize(
+    ("command_code", "expected_object_type", "expected_scale"),
+    [
+        ("FOREST", "woods", WOODS_INITIAL_SCALE),
+        ("FARM", "farm", FARM_INITIAL_SCALE),
+        ("FACTORY", "factory", FACTORY_INITIAL_SCALE),
+    ],
+)
+@pytest.mark.parametrize("town_scale", [500, 5000, 15000])
+def test_plain_based_facilities_replace_village_town_and_city(
+    command_code: str,
+    expected_object_type: str,
+    expected_scale: int,
+    town_scale: int,
+) -> None:
+    """植林・農場整備・工場建設が村・町・都市上で実行でき、施設に置き換わることを確認する。"""
+    sector = make_sector(width=4, height=4, funds=5000, food=50000)
+    world = make_world([sector], global_turn=1, seed=42)
+    coord = OffsetCoord(x=1, y=1)
+    sector.set_terrain(coord, "plains")
+    sector.set_object(
+        MapObjectState(
+            object_id=101,
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=coord.x,
+            coord_y=coord.y,
+            object_type="town",
+            scale=town_scale,
+        )
+    )
+
+    spec = get_command_spec(command_code)
+    assert spec is not None
+    ctx = make_command_context(world, sector, command_code, coord)
+    assert evaluate_command(spec, ctx).ok is True
+
+    with world.events.action_scope():
+        execute_command(spec, ctx)
+
+    replaced = sector.get_object(coord)
+    assert replaced is not None
+    assert replaced.object_type == expected_object_type
+    assert replaced.scale == expected_scale
+    assert replaced.object_id != 101
+
+    drafts = world.events.drafts
+    assert [d.event_type for d in drafts] == [
+        ClassicEventType.COMMAND_EXECUTE,
+        ClassicEventType.OBJECT_CHANGE,
+        ClassicEventType.OBJECT_CHANGE,
+    ]
+    assert len({d.action_id for d in drafts}) == 1
+    assert drafts[1].metadata["action"] == ObjectChangeAction.REMOVED
+    assert drafts[1].metadata["cause"] == ObjectChangeCause.COMMAND
+    assert drafts[1].metadata["object_id"] == 101
+    assert drafts[1].metadata["object_type"] == "town"
+    assert drafts[1].metadata["before_scale"] == town_scale
+    assert drafts[1].metadata["command_code"] == command_code
+    assert drafts[2].metadata["action"] == ObjectChangeAction.CREATED
+    assert drafts[2].metadata["cause"] == ObjectChangeCause.COMMAND
+    assert drafts[2].metadata["object_id"] == replaced.object_id
+    assert drafts[2].metadata["object_type"] == expected_object_type
+    assert drafts[2].metadata["after_scale"] == expected_scale
+    assert drafts[2].metadata["command_code"] == command_code
+
+
+_ALL_TERRAIN_OBJECT_CASES: dict[str, tuple[str, bool, str | None, int | None]] = {
+    "sea": ("sea", False, None, None),
+    "shallow": ("shallow", False, None, None),
+    "oil_field": ("sea", False, "oil_field", None),
+    "wasteland": ("wasteland", False, None, None),
+    "wasteland_impact": ("wasteland", True, None, None),
+    "plains": ("plains", False, None, None),
+    "village": ("plains", False, "town", 500),
+    "town": ("plains", False, "town", 5000),
+    "city": ("plains", False, "town", 15000),
+    "woods": ("plains", False, "woods", 500),
+    "farm": ("plains", False, "farm", 10000),
+    "factory": ("plains", False, "factory", 30000),
+    "mountain": ("mountain", False, None, None),
+    "mine": ("mountain", False, "mine", 5000),
+}
+
+_ALLOWED_CASES_BY_COMMAND: dict[str, frozenset[str]] = {
+    "LEVELING": frozenset(
+        {
+            "wasteland",
+            "wasteland_impact",
+            "plains",
+            "village",
+            "town",
+            "city",
+            "woods",
+            "farm",
+            "factory",
+        }
+    ),
+    "LEVELING_FAST": frozenset(
+        {
+            "wasteland",
+            "wasteland_impact",
+            "plains",
+            "village",
+            "town",
+            "city",
+            "woods",
+            "farm",
+            "factory",
+        }
+    ),
+    "RECLAIM": frozenset({"sea", "shallow", "oil_field"}),
+    "EXCAVATION": frozenset(
+        {
+            "wasteland",
+            "wasteland_impact",
+            "plains",
+            "village",
+            "town",
+            "city",
+            "woods",
+            "farm",
+            "factory",
+            "mountain",
+            "mine",
+            "shallow",
+            "sea",
+        }
+    ),
+    "FOREST": frozenset({"plains", "village", "town", "city"}),
+    "FARM": frozenset({"plains", "village", "town", "city", "farm"}),
+    "FACTORY": frozenset({"plains", "village", "town", "city", "factory"}),
+    "MINE": frozenset({"mountain", "mine"}),
+}
+
+
+@pytest.mark.parametrize("command_code", list(_ALLOWED_CASES_BY_COMMAND.keys()))
+@pytest.mark.parametrize("case_name", list(_ALL_TERRAIN_OBJECT_CASES.keys()))
+def test_command_allowed_terrains_and_objects_match_spec(
+    command_code: str,
+    case_name: str,
+) -> None:
+    """座標指定コマンドの実行可能地形・オブジェクト判定が仕様書と一致することを確認する。"""
+    terrain, has_impact, object_type, scale = _ALL_TERRAIN_OBJECT_CASES[case_name]
+    sector = make_sector(width=4, height=4, funds=5000, food=50000)
+    world = make_world([sector], global_turn=1, seed=42)
+    coord = OffsetCoord(x=0, y=0)
+    sector.set_terrain(coord, terrain, has_impact_mark=has_impact)
+    if object_type is not None:
+        sector.set_object(
+            MapObjectState(
+                object_id=1,
+                layer_id=SURFACE_LAYER_ID,
+                coord_x=coord.x,
+                coord_y=coord.y,
+                object_type=object_type,
+                scale=scale,
+            )
+        )
+
+    spec = get_command_spec(command_code)
+    assert spec is not None
+    result = evaluate_command(spec, make_command_context(world, sector, command_code, coord))
+    expected_ok = case_name in _ALLOWED_CASES_BY_COMMAND[command_code]
+    assert result.ok is expected_ok, f"{command_code} on {case_name}: got {result}"
+
+
+@pytest.mark.parametrize("command_code", ["LEVELING", "LEVELING_FAST"])
+def test_leveling_rejects_mine_object_even_on_plains(command_code: str) -> None:
+    """整地・地ならしは山系オブジェクト（採掘場）を対象外として拒否することを確認する。"""
+    sector = make_sector(width=4, height=4, funds=5000, food=50000)
+    world = make_world([sector], global_turn=1, seed=42)
+    coord = OffsetCoord(x=0, y=0)
+    sector.set_terrain(coord, "plains")
+    sector.set_object(
+        MapObjectState(
+            object_id=1,
+            layer_id=SURFACE_LAYER_ID,
+            coord_x=coord.x,
+            coord_y=coord.y,
+            object_type="mine",
+            scale=5000,
+        )
+    )
+
+    spec = get_command_spec(command_code)
+    assert spec is not None
+    result = evaluate_command(spec, make_command_context(world, sector, command_code, coord))
+    assert result.ok is False
+    assert result.reason == CheckReason.INVALID_OBJECT
