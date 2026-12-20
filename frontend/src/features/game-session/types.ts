@@ -4,6 +4,7 @@ import type { PeriodState } from '@/shared/period-types';
 import type { SectorStatus } from '../sector-status/types';
 import type { CommandDefinition } from '../command-reservation/command-definition-types';
 import type { ReservationCommand, SectorSearchOption } from '../command-reservation/types';
+import type { SectorLogsPage, SectorLogsQuery } from '../sector-logs/types';
 
 export type InitialSession = {
     sectorTerrain: SectorData;
@@ -24,6 +25,8 @@ export type SessionDataSource = {
     debugAdvanceTurn?: () => Promise<InitialSession>;
     /** デバッグ用: 島とターンを初期シード状態へリセットし、最新のセッション状態を再取得する */
     debugReset?: () => Promise<InitialSession>;
+    /** セクターの実行ログを取得する */
+    loadLogs?: (query?: SectorLogsQuery) => Promise<SectorLogsPage>;
 };
 
 export type GameSessionState = {
@@ -43,6 +46,10 @@ export type GameSessionState = {
     commandDefinitions: CommandDefinition[];
     /** 地形定義一覧 */
     terrainDefinitions: TerrainDefinition[];
+    /** セッションスナップショット更新リビジョン（ターン進行・リセットで増加） */
+    sessionRevision: number;
+    /** リセットリビジョン（debugReset 成功時のみ増加） */
+    resetRevision: number;
 };
 
 export type GameSessionActions = {
@@ -81,6 +88,8 @@ export type GameSessionActions = {
     debugAdvanceTurn?: () => Promise<void>;
     /** デバッグ用: 島とターンを初期シード状態へリセットし、セッション状態を再読込する */
     debugReset?: () => Promise<void>;
+    /** セクターの実行ログを取得する */
+    loadLogs?: (query?: SectorLogsQuery) => Promise<SectorLogsPage>;
 };
 
 export type GameSessionMasters = {
@@ -96,6 +105,10 @@ export type GameSessionMasters = {
     commandDefinitions: CommandDefinition[];
     /** 地形定義一覧 */
     terrainDefinitions: TerrainDefinition[];
+    /** セッションスナップショット更新リビジョン（ターン進行・リセットで増加） */
+    sessionRevision: number;
+    /** リセットリビジョン（debugReset 成功時のみ増加） */
+    resetRevision: number;
 };
 
 export type GameSessionHistoryStatus = {
@@ -137,6 +150,8 @@ export type GameSessionDispatch = {
     debugAdvanceTurn?: () => Promise<void>;
     /** デバッグ用: 島とターンを初期シード状態へリセットし、セッション状態を再読込する */
     debugReset?: () => Promise<void>;
+    /** セクターの実行ログを取得する */
+    loadLogs?: (query?: SectorLogsQuery) => Promise<SectorLogsPage>;
 };
 
 export type GameSessionStateContextValue = GameSessionState;
@@ -154,4 +169,5 @@ export type GameSessionProviderProps = {
     onSaveCommands?: (commands: ReservationCommand[]) => Promise<void>;
     onDebugAdvanceTurn?: () => Promise<InitialSession>;
     onDebugReset?: () => Promise<InitialSession>;
+    onLoadLogs?: (query?: SectorLogsQuery) => Promise<SectorLogsPage>;
 };

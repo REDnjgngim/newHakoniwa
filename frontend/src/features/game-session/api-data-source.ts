@@ -12,6 +12,7 @@ import { fetchSectorOverview } from '../sector-status/api/sector-overview-api';
 import { saveSectorCommands } from '../command-reservation/api/command-reservation-api';
 import { mockSectors } from '../command-reservation/mocks/command-reservation';
 import type { SectorSearchOption } from '../command-reservation/types';
+import { fetchSectorLogs } from '../sector-logs';
 import type { SessionDataSource } from './types';
 
 export type ApiDataSourceOptions = {
@@ -68,6 +69,9 @@ export function createApiDataSource(options: ApiDataSourceOptions = {}): Session
         async debugReset() {
             await debugResetPeriod(realmId, periodNo);
             return load();
+        },
+        async loadLogs(query) {
+            return fetchSectorLogs(realmId, sectorId, query);
         },
     };
 }
