@@ -5,7 +5,7 @@ from app.realms.classic.objects.models import ClassicMapObject
 class MapObjectSchema(CamelModel):
     """マップ上の施設・資源オブジェクト項目。"""
 
-    id: str
+    id: int
     coordinate: CoordinateSchema
     layer_id: int
     object_type: str

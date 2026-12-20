@@ -19,7 +19,7 @@ class ClassicMapObject(Base):
         ),
     )
 
-    object_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    object_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     sector_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("classic_sectors.sector_id", ondelete="CASCADE"),

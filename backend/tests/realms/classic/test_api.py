@@ -119,7 +119,8 @@ def test_get_sector_map_returns_camel_case_and_ordered_layers(
     assert first_town["layerId"] == 10
     assert first_town["objectType"] == "town"
     assert first_town["scale"] == 12000
-    assert isinstance(first_town["id"], str)
+    assert isinstance(first_town["id"], int) and not isinstance(first_town["id"], bool)
+    assert first_town["id"] >= 1
     assert "object_type" not in first_town
 
     missing_map = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/999/map")

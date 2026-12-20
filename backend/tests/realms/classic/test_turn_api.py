@@ -71,8 +71,11 @@ def test_advance_turn_executes_commands_and_persists_map_objects_and_status(
     assert map_res.status_code == 200
     objects = map_res.json()["objects"]
     replaced_obj = next(obj for obj in objects if obj["coordinate"] == {"x": 5, "y": 4})
+    assert isinstance(replaced_obj["id"], int) and not isinstance(replaced_obj["id"], bool)
     assert replaced_obj["objectType"] == "farm"
     assert replaced_obj["scale"] == 10000
+    assert all(isinstance(obj["id"], int) and not isinstance(obj["id"], bool) for obj in objects)
+    assert len({obj["id"] for obj in objects}) == len(objects)
 
 
 def test_advance_turn_updates_rankings_across_multiple_sectors(

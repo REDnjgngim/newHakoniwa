@@ -17,7 +17,10 @@ def test_openapi_contains_error_response_and_input_schemas() -> None:
     assert "ClassicMastersResponse" in schemas
     assert "LayerMasterSchema" in schemas
     assert "MapObjectSchema" in schemas
+    assert schemas["MapObjectSchema"]["properties"]["id"]["type"] == "integer"
     assert "LogItemSchema" in schemas
+    assert "id" in schemas["LogItemSchema"]["properties"]
+    assert schemas["LogItemSchema"]["properties"]["actionId"]["type"] == "integer"
     assert "SectorLogsResponse" in schemas
     assert "LayerSchema" not in schemas
     assert "HTTPValidationError" not in schemas

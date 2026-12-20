@@ -2,7 +2,6 @@ import random
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from uuid import uuid4
 
 from app.core.events import EventCollector
 from app.core.hex import GridBounds, OffsetCoord
@@ -24,7 +23,7 @@ class TerrainCellState:
 class MapObjectState:
     """インメモリ上のマップオブジェクト状態。"""
 
-    object_id: str
+    object_id: int
     layer_id: int
     coord_x: int
     coord_y: int
@@ -38,12 +37,13 @@ class MapObjectState:
         coord: OffsetCoord,
         object_type: ObjectType | str,
         *,
+        object_id: int,
         scale: int | None = None,
         level: int | None = None,
     ) -> "MapObjectState":
         """地表レイヤー上に新しいマップオブジェクト状態を生成する。"""
         return cls(
-            object_id=str(uuid4()),
+            object_id=object_id,
             layer_id=SURFACE_LAYER_ID,
             coord_x=coord.x,
             coord_y=coord.y,
@@ -169,3 +169,10 @@ class ClassicWorldState:
     command_masters: Mapping[str, CachedCommandMaster]
     rng: random.Random
     events: EventCollector = field(default_factory=EventCollector)
+    next_object_id: int = 1
+
+    def allocate_object_id(self) -> int:
+        """新しいオブジェクト ID を連番採番して返す。"""
+        allocated = self.next_object_id
+        self.next_object_id += 1
+        return allocated

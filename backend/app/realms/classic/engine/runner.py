@@ -3,7 +3,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, undefer
 
 from app.core.engine import run_turn_cycle
@@ -60,7 +60,7 @@ def _load_turn_world_state(
     *,
     rng: random.Random | None,
     now: datetime | None,
-) -> tuple[ClassicWorldState, list[ClassicSector], dict[int, dict[str, ClassicMapObject]]]:
+) -> tuple[ClassicWorldState, list[ClassicSector], dict[int, dict[int, ClassicMapObject]]]:
     sector_rows = list(
         db.scalars(
             select(ClassicSector)
@@ -87,7 +87,7 @@ def _load_turn_world_state(
         else []
     )
 
-    initial_surface_objects: dict[int, dict[str, ClassicMapObject]] = defaultdict(dict)
+    initial_surface_objects: dict[int, dict[int, ClassicMapObject]] = defaultdict(dict)
     objects_by_sector: dict[int, dict[tuple[int, int], MapObjectState]] = defaultdict(dict)
     for obj in object_rows:
         if obj.layer_id != SURFACE_LAYER_ID:
@@ -141,6 +141,8 @@ def _load_turn_world_state(
         for row in sector_rows
     }
 
+    max_db_object_id = db.scalar(select(func.max(ClassicMapObject.object_id))) or 0
+    next_object_id = max(period.next_object_id, max_db_object_id + 1)
     masters_snapshot = get_masters_snapshot(db)
     world = ClassicWorldState(
         global_turn=period.global_turn,
@@ -149,6 +151,7 @@ def _load_turn_world_state(
         sectors=sectors_by_id,
         command_masters=masters_snapshot.commands_by_code,
         rng=rng or random.Random(),
+        next_object_id=next_object_id,
     )
     return world, sector_rows, initial_surface_objects
 
@@ -157,7 +160,7 @@ def _sync_surface_objects(
     db: Session,
     sector_rows: list[ClassicSector],
     world: ClassicWorldState,
-    initial_surface_objects: dict[int, dict[str, ClassicMapObject]],
+    initial_surface_objects: dict[int, dict[int, ClassicMapObject]],
 ) -> None:
     # ユニーク制約衝突を防ぐため、削除対象の地表オブジェクトを先に一括削除・flush する
     deleted_objects: list[ClassicMapObject] = []
@@ -238,11 +241,12 @@ def _persist_turn_result(
     period: ClassicPeriod,
     sector_rows: list[ClassicSector],
     world: ClassicWorldState,
-    initial_surface_objects: dict[int, dict[str, ClassicMapObject]],
+    initial_surface_objects: dict[int, dict[int, ClassicMapObject]],
     event_subscribers: Sequence[EventSubscriber] = (),
 ) -> None:
     period.global_turn = world.global_turn
     period.next_turn_at = world.next_turn_at
+    period.next_object_id = world.next_object_id
 
     _sync_surface_objects(db, sector_rows, world, initial_surface_objects)
 
