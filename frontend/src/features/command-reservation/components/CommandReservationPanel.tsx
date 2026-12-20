@@ -8,6 +8,7 @@ import {
     useGameSessionHistoryStatus,
     useGameSessionMasters,
 } from '../../game-session';
+import { SectorLogPanel, type LogSummaryBuilder } from '../../sector-logs';
 import { BottomSheetContainer } from './BottomSheetContainer';
 import { PanelTabBar } from './PanelTabBar';
 import { CommandList } from './CommandList';
@@ -17,13 +18,20 @@ import { ToastNotification } from './ToastNotification';
 export type CommandReservationPanelProps = {
     onSelectCommand?: (command: ReservationCommand | null) => void;
     resolveObject?: ObjectResolver;
+    buildLogSummary?: LogSummaryBuilder;
 };
 
-export function CommandReservationPanel({ onSelectCommand, resolveObject }: CommandReservationPanelProps) {
+export function CommandReservationPanel({
+    onSelectCommand,
+    resolveObject,
+    buildLogSummary,
+}: CommandReservationPanelProps) {
     const commands = useGameSessionCommands();
-    const { sectorTerrain, sectorOptions, commandDefinitions, terrainDefinitions } = useGameSessionMasters();
+    const { sectorTerrain, sectorOptions, commandDefinitions, terrainDefinitions, sessionRevision, resetRevision } =
+        useGameSessionMasters();
     const { canUndo, canRedo } = useGameSessionHistoryStatus();
-    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, saveCommands } = useGameSessionDispatch();
+    const { updateCommand, deleteCommand, reorderCommandsById, undo, redo, saveCommands, loadLogs } =
+        useGameSessionDispatch();
     // タブ選択状態（デフォルト「予約」）
     const [activeTab, setActiveTab] = useState<TabType>('reservation');
 
@@ -133,21 +141,25 @@ export function CommandReservationPanel({ onSelectCommand, resolveObject }: Comm
                         }}
                     />
                 </>
-            ) : activeTab === 'log' ? (
-                <div
-                    data-testid="tab-content-log"
-                    className="flex flex-1 items-center justify-center p-6 text-sm text-slate-400"
-                >
-                    ログ機能は準備中です
-                </div>
-            ) : (
+            ) : activeTab === 'message' ? (
                 <div
                     data-testid="tab-content-message"
                     className="flex flex-1 items-center justify-center p-6 text-sm text-slate-400"
                 >
                     通信機能は準備中です
                 </div>
-            )}
+            ) : null}
+
+            {/* 取得済みログや表示状態をタブ切り替えで失わないよう常駐させ、表示有無のみ切り替える */}
+            <SectorLogPanel
+                isActive={activeTab === 'log'}
+                loadLogs={loadLogs}
+                refreshKey={sessionRevision}
+                resetKey={`${sectorTerrain.sectorId}:${resetRevision}`}
+                buildLogSummary={buildLogSummary}
+                commandDefinitions={commandDefinitions}
+                terrainDefinitions={terrainDefinitions}
+            />
         </BottomSheetContainer>
     );
 }
