@@ -5,20 +5,20 @@ function compareSectorLogs(a: SectorLogItem, b: SectorLogItem): number {
         return b.globalTurn - a.globalTurn;
     }
     if (a.seq !== b.seq) {
-        return a.seq - b.seq;
+        return b.seq - a.seq;
     }
-    return a.id - b.id;
+    return b.id - a.id;
 }
 
 function compareWithinTurn(a: SectorLogItem, b: SectorLogItem): number {
     if (a.seq !== b.seq) {
-        return a.seq - b.seq;
+        return b.seq - a.seq;
     }
-    return a.id - b.id;
+    return b.id - a.id;
 }
 
 /**
- * ログ配列をターン降順にグループ化し、各ターン内は seq 昇順（同値は id 昇順）に並べる。
+ * ログ配列をターン降順にグループ化し、各ターン内は seq 降順（同値は id 降順）に並べる。
  */
 export function groupLogsByTurn(logs: readonly SectorLogItem[]): TurnLogGroup[] {
     const grouped = new Map<number, SectorLogItem[]>();
@@ -49,7 +49,7 @@ export type SectorLogCursor = {
 
 /**
  * ログ配列全体から (globalTurn, seq) の辞書順最大値を返す。
- * 配列は globalTurn DESC, seq ASC で並ぶため先頭要素の seq は最小値である点に注意し、全件走査する。
+ * 通常配列は globalTurn DESC, seq DESC で並ぶが、未整列配列が渡されても安全なよう全件走査する。
  */
 export function getLatestLogCursor(logs: readonly SectorLogItem[]): SectorLogCursor | null {
     if (logs.length === 0) {
@@ -68,7 +68,7 @@ export function getLatestLogCursor(logs: readonly SectorLogItem[]): SectorLogCur
 }
 
 /**
- * 既存ログと新規ログを id で重複排除（incoming 優先）し、ターン降順・seq 昇順・id 昇順で返す。
+ * 既存ログと新規ログを id で重複排除（incoming 優先）し、ターン降順・seq 降順・id 降順で返す。
  */
 export function mergeLogsById(existing: readonly SectorLogItem[], incoming: readonly SectorLogItem[]): SectorLogItem[] {
     const byId = new Map<number, SectorLogItem>();

@@ -637,4 +637,49 @@ describe('buildClassicLogSummary', () => {
         expect(() => buildClassicLogSummary(logs, DEFAULT_CONTEXT)).not.toThrow();
         expect(buildClassicLogSummary(logs, DEFAULT_CONTEXT)).toEqual([]);
     });
+
+    it('produces identical summary regardless of descending input order including tied seq values', () => {
+        const logsAsc: SectorLogItem[] = [
+            createLog({
+                id: 1,
+                seq: 1,
+                type: 'terrain_change',
+                metadata: { coord: { x: 2, y: 3 }, before_terrain: 'sea', after_terrain: 'shallow', cause: 'command' },
+            }),
+            createLog({
+                id: 2,
+                seq: 1,
+                type: 'terrain_change',
+                metadata: {
+                    coord: { x: 2, y: 3 },
+                    before_terrain: 'shallow',
+                    after_terrain: 'wasteland',
+                    cause: 'command',
+                },
+            }),
+            createLog({
+                id: 3,
+                seq: 2,
+                type: 'object_change',
+                metadata: { object_type: 'woods', action: 'updated', coord: { x: 4, y: 5 }, after_scale: 1200 },
+            }),
+            createLog({
+                id: 4,
+                seq: 2,
+                type: 'object_change',
+                metadata: { object_type: 'woods', action: 'updated', coord: { x: 4, y: 5 }, after_scale: 1300 },
+            }),
+            createLog({
+                id: 5,
+                seq: 3,
+                type: 'command_execute',
+                metadata: { command_code: 'RECLAIM', cost: 150, coord: { x: 2, y: 3 } },
+            }),
+        ];
+        const logsDesc = [...logsAsc].reverse();
+
+        expect(buildClassicLogSummary(logsDesc, DEFAULT_CONTEXT)).toEqual(
+            buildClassicLogSummary(logsAsc, DEFAULT_CONTEXT)
+        );
+    });
 });

@@ -75,7 +75,7 @@ describe('useSectorLogs', () => {
         expect(result.current.turnGroups).toEqual([
             {
                 globalTurn: 15,
-                logs: [makeLog({ id: 1, globalTurn: 15, seq: 1 }), makeLog({ id: 2, globalTurn: 15, seq: 2 })],
+                logs: [makeLog({ id: 2, globalTurn: 15, seq: 2 }), makeLog({ id: 1, globalTurn: 15, seq: 1 })],
             },
         ]);
     });
@@ -246,7 +246,7 @@ describe('useSectorLogs', () => {
         });
         expect(loadLogs).toHaveBeenCalledTimes(2);
         expect(loadLogs).toHaveBeenNthCalledWith(2, { afterTurn: 15, afterSeq: 2 });
-        expect(result.current.logs.map((item) => item.id)).toEqual([1601, 1501, 1502]);
+        expect(result.current.logs.map((item) => item.id)).toEqual([1601, 1502, 1501]);
         expect(result.current.hasMore).toBe(true);
         expect(result.current.nextBeforeTurn).toBe(15);
 
@@ -261,7 +261,7 @@ describe('useSectorLogs', () => {
         });
         expect(loadLogs).toHaveBeenCalledTimes(3);
         expect(loadLogs).toHaveBeenNthCalledWith(3, { afterTurn: 16, afterSeq: 1 });
-        expect(result.current.logs.map((item) => item.id)).toEqual([1701, 1601, 1501, 1502]);
+        expect(result.current.logs.map((item) => item.id)).toEqual([1701, 1601, 1502, 1501]);
         expect(result.current.hasMore).toBe(true);
         expect(result.current.nextBeforeTurn).toBe(15);
     });

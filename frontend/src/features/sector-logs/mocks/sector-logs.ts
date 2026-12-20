@@ -572,15 +572,15 @@ function sortAscByTurnAndSeq(logs: readonly SectorLogItem[]): SectorLogItem[] {
     });
 }
 
-function sortDescByTurnAscBySeq(logs: readonly SectorLogItem[]): SectorLogItem[] {
+function sortDescByTurnAndSeq(logs: readonly SectorLogItem[]): SectorLogItem[] {
     return [...logs].sort((a, b) => {
         if (a.globalTurn !== b.globalTurn) {
             return b.globalTurn - a.globalTurn;
         }
         if (a.seq !== b.seq) {
-            return a.seq - b.seq;
+            return b.seq - a.seq;
         }
-        return a.id - b.id;
+        return b.id - a.id;
     });
 }
 
@@ -614,7 +614,7 @@ export async function loadMockSectorLogs(query?: SectorLogsQuery): Promise<Secto
 
     if (query?.globalTurn !== undefined) {
         const targetTurn = query.globalTurn;
-        const logs = sortDescByTurnAscBySeq(filtered.filter((item) => item.globalTurn === targetTurn));
+        const logs = sortDescByTurnAndSeq(filtered.filter((item) => item.globalTurn === targetTurn));
         const hasMore = distinctTurnsDesc.some((turn) => turn < targetTurn);
         return {
             sectorId: MOCK_SECTOR_ID,
@@ -636,7 +636,7 @@ export async function loadMockSectorLogs(query?: SectorLogsQuery): Promise<Secto
 
     return {
         sectorId: MOCK_SECTOR_ID,
-        logs: sortDescByTurnAscBySeq(filtered.filter((item) => selectedTurnSet.has(item.globalTurn))),
+        logs: sortDescByTurnAndSeq(filtered.filter((item) => selectedTurnSet.has(item.globalTurn))),
         hasMore,
         nextBeforeTurn: hasMore ? oldestSelectedTurn : null,
     };

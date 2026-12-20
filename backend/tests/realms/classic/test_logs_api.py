@@ -50,7 +50,7 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
     t2 = _advance_turn(seeded_client)
     t3 = _advance_turn(seeded_client)
 
-    # 1. デフォルト: 最新 1 ターン分を途中分割せず seq 昇順で返却
+    # 1. デフォルト: 最新 1 ターン分を途中分割せず seq 降順で返却
     latest_res = seeded_client.get(f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/logs")
     assert latest_res.status_code == 200
     latest = latest_res.json()
@@ -60,11 +60,11 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
     assert latest["logs"]
     assert {item["globalTurn"] for item in latest["logs"]} == {t3}
     latest_seqs = [item["seq"] for item in latest["logs"]]
-    assert latest_seqs == sorted(latest_seqs)
-    assert latest_seqs[0] == 1
+    assert latest_seqs == sorted(latest_seqs, reverse=True)
+    assert latest_seqs[-1] == 1
     latest_ids = [item["id"] for item in latest["logs"]]
     assert all(isinstance(log_id, int) and log_id >= 1 for log_id in latest_ids)
-    assert latest_ids == sorted(latest_ids)
+    assert latest_ids == sorted(latest_ids, reverse=True)
     assert len(set(latest_ids)) == len(latest_ids)
     latest_action_ids = [item["actionId"] for item in latest["logs"]]
     assert all(
@@ -72,7 +72,7 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
         for action_id in latest_action_ids
     )
 
-    # 2. beforeTurn + turnLimit=2 で過去ターンを globalTurn DESC, seq ASC で遡る
+    # 2. beforeTurn + turnLimit=2 で過去ターンを globalTurn DESC, seq DESC で遡る
     older_res = seeded_client.get(
         f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/logs",
         params={"beforeTurn": t3, "turnLimit": 2},
@@ -82,11 +82,11 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
     assert older["hasMore"] is False
     assert "nextBeforeTurn" not in older
     order_keys = [(item["globalTurn"], item["seq"]) for item in older["logs"]]
-    expected_keys = sorted(order_keys, key=lambda pair: (-pair[0], pair[1]))
+    expected_keys = sorted(order_keys, key=lambda pair: (-pair[0], -pair[1]))
     assert order_keys == expected_keys
     assert {item["globalTurn"] for item in older["logs"]} == {t2, t1}
 
-    # 3. globalTurn 明示指定
+    # 3. globalTurn 明示指定（seq 降順）
     single_res = seeded_client.get(
         f"/api/realms/{CLASSIC_REALM_ID}/sectors/1/logs",
         params={"globalTurn": t2},
@@ -94,6 +94,8 @@ def test_logs_api_turn_paging_explicit_turn_incremental_and_filter(
     assert single_res.status_code == 200
     single = single_res.json()
     assert {item["globalTurn"] for item in single["logs"]} == {t2}
+    single_seqs = [item["seq"] for item in single["logs"]]
+    assert single_seqs == sorted(single_seqs, reverse=True)
     assert single["hasMore"] is True
     assert single["nextBeforeTurn"] == t2
 

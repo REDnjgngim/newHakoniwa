@@ -189,7 +189,7 @@ def test_get_sector_logs_applies_viewer_scope_and_custom_policy(
     save_turn_events(seeded_db, global_turn=3, collector=collector, created_at=t0)
 
     owner_res = get_sector_logs(seeded_db, sector, viewer_scope=ViewerScope.OWNER)
-    assert [log.text for log in owner_res.logs] == ["公開イベント", "非公開収支イベント"]
+    assert [log.text for log in owner_res.logs] == ["非公開収支イベント", "公開イベント"]
 
     public_res = get_sector_logs(seeded_db, sector, viewer_scope=ViewerScope.PUBLIC)
     assert [log.text for log in public_res.logs] == ["公開イベント"]

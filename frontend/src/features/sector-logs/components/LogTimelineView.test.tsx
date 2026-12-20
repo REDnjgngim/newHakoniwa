@@ -30,8 +30,8 @@ describe('LogTimelineView', () => {
             {
                 globalTurn: 15,
                 logs: [
-                    createLog(1, 15, 1, 'Nepthune島(5, 5)で埋め立てを実行しました。', 'public'),
                     createLog(2, 15, 2, 'Nepthune島で7200トンの食料が生産されました。', 'secret'),
+                    createLog(1, 15, 1, 'Nepthune島(5, 5)で埋め立てを実行しました。', 'public'),
                 ],
             },
             {
@@ -51,8 +51,8 @@ describe('LogTimelineView', () => {
         const turn15Header = screen.getByTestId('timeline-turn-15');
         const log1 = screen.getByTestId('timeline-log-1');
         const log2 = screen.getByTestId('timeline-log-2');
-        expect(turn15Header.compareDocumentPosition(log1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(log1.compareDocumentPosition(log2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(turn15Header.compareDocumentPosition(log2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(log2.compareDocumentPosition(log1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('virtualizes large log lists and renders different rows after scrolling', () => {

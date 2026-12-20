@@ -181,7 +181,7 @@ def list_logs_by_turns(
     turn_limit: int = 1,
     event_types: Sequence[str] = (),
 ) -> tuple[list[ClassicLog], bool, int | None]:
-    """ターン単位でログを取得する（返却順は ``global_turn DESC, seq ASC``）。"""
+    """ターン単位でログを取得する（返却順は ``global_turn DESC, seq DESC``）。"""
     base_filters = [ClassicLog.sector_id == sector_id]
     if event_types:
         base_filters.append(ClassicLog.event_type.in_(event_types))
@@ -191,7 +191,7 @@ def list_logs_by_turns(
             db.scalars(
                 select(ClassicLog)
                 .where(*base_filters, ClassicLog.global_turn == global_turn)
-                .order_by(ClassicLog.global_turn.desc(), ClassicLog.seq.asc())
+                .order_by(ClassicLog.global_turn.desc(), ClassicLog.seq.desc())
             ).all()
         )
         older_turn = db.scalar(
@@ -225,7 +225,7 @@ def list_logs_by_turns(
         db.scalars(
             select(ClassicLog)
             .where(*base_filters, ClassicLog.global_turn.in_(selected_turns))
-            .order_by(ClassicLog.global_turn.desc(), ClassicLog.seq.asc())
+            .order_by(ClassicLog.global_turn.desc(), ClassicLog.seq.desc())
         ).all()
     )
     next_before_turn = selected_turns[-1] if has_more else None

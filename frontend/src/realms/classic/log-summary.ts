@@ -682,8 +682,8 @@ export const buildClassicLogSummary: LogSummaryBuilder = (turnLogs, context) => 
         return [];
     }
 
-    // 同一座標の最新状態判定・連続地形変化の連結を安定させるため seq 昇順で処理する
-    const sortedLogs = [...turnLogs].sort((a, b) => a.seq - b.seq);
+    // 同一座標の最新状態判定・連続地形変化の連結を安定させるため seq 昇順（同値は id 昇順）で処理する
+    const sortedLogs = [...turnLogs].sort((a, b) => a.seq - b.seq || a.id - b.id);
     const commandLabels = new Map<string, string>(
         context.commandDefinitions.map((definition) => [definition.commandCode, definition.name])
     );
