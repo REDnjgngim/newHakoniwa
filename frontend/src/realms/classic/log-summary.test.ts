@@ -23,11 +23,11 @@ function createLog(overrides: Partial<SectorLogItem> & Pick<SectorLogItem, 'id' 
 }
 
 describe('buildClassicLogSummary', () => {
-    it('returns an empty array for empty input', () => {
+    it('空配列を渡すと空配列を返す', () => {
         expect(buildClassicLogSummary([], DEFAULT_CONTEXT)).toEqual([]);
     });
 
-    it('aggregates food and funds totals in fixed order and deducts command execute costs', () => {
+    it('食料・資金の合計を固定順で集計し、コマンド実行コストを差し引く', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -155,7 +155,7 @@ describe('buildClassicLogSummary', () => {
         ]);
     });
 
-    it('omits funds group when only zero-cost commands exist and formats negative/zero tones', () => {
+    it('コスト 0 のコマンドのみの場合は資金グループを省略し、負数・ゼロのトーンを適切に整形する', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -179,7 +179,7 @@ describe('buildClassicLogSummary', () => {
         expect(income?.groups[0]?.tone).toBe('default');
     });
 
-    it('groups commands in first-seen order, concatenates coords, handles no-coord commands, and maps skipped reasons', () => {
+    it('コマンドを初出順でグループ化して座標を連結し、座標なしコマンドとスキップ理由の文言変換を行う', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -301,7 +301,7 @@ describe('buildClassicLogSummary', () => {
         ]);
     });
 
-    it('handles town delta fallbacks, cause labels, and deduplicates woods keeping latest per coord', () => {
+    it('町人口の増減フォールバックと要因ラベルを処理し、森は座標ごとの最新値のみ残して重複排除する', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -461,7 +461,7 @@ describe('buildClassicLogSummary', () => {
         ]);
     });
 
-    it('chains consecutive terrain changes on the same coord and records oil field and shallow_rule facility events', () => {
+    it('同一座標の連続する地形変化を連結し、海底油田および浅瀬の法則による施設イベントを記録する', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 2,
@@ -547,7 +547,7 @@ describe('buildClassicLogSummary', () => {
         ]);
     });
 
-    it('uses context definitions to resolve labels before falling back to classic defaults', () => {
+    it('classic の既定値へフォールバックする前にコンテキスト定義を使ってラベルを解決する', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -594,7 +594,7 @@ describe('buildClassicLogSummary', () => {
         );
     });
 
-    it('handles invalid or missing metadata safely without throwing', () => {
+    it('不正または欠落したメタデータを例外を投げずに安全に処理する', () => {
         const logs: SectorLogItem[] = [
             createLog({
                 id: 1,
@@ -638,7 +638,7 @@ describe('buildClassicLogSummary', () => {
         expect(buildClassicLogSummary(logs, DEFAULT_CONTEXT)).toEqual([]);
     });
 
-    it('produces identical summary regardless of descending input order including tied seq values', () => {
+    it('同一 seq 値を含む降順入力でも昇順入力と同じサマリーを生成する', () => {
         const logsAsc: SectorLogItem[] = [
             createLog({
                 id: 1,

@@ -73,7 +73,7 @@ const sampleTurnSummaries: TurnSummaryEntry[] = [
 ];
 
 describe('LogSummaryView', () => {
-    it('renders multiple turns with all accordions collapsed by default and shows truncation hint', () => {
+    it('複数ターンを初期状態で全アコーディオンを折りたたんで表示し、省略ヒントを表示する', () => {
         render(<LogSummaryView turnSummaries={sampleTurnSummaries} />);
 
         expect(screen.getByText('【ターン15】')).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('LogSummaryView', () => {
         expect(screen.queryByText('採掘場整備(9, 4): 資金不足')).not.toBeInTheDocument();
     });
 
-    it('expands and collapses individual accordion groups independently per turn', () => {
+    it('各ターンのアコーディオングループを個別に展開・折りたたみできる', () => {
         render(<LogSummaryView turnSummaries={sampleTurnSummaries} />);
 
         const foodButtons = screen.getAllByRole('button', { name: /食料/ });
@@ -113,7 +113,7 @@ describe('LogSummaryView', () => {
         expect(screen.queryByText('+7,200トン')).not.toBeInTheDocument();
     });
 
-    it('applies tone classes paired with text values', () => {
+    it('値のテキストに応じたトーンクラスを適用する', () => {
         render(<LogSummaryView turnSummaries={sampleTurnSummaries} />);
 
         expect(screen.getByText('+5,800トン')).toHaveClass('text-emerald-300', 'tabular-nums');
@@ -122,7 +122,7 @@ describe('LogSummaryView', () => {
         expect(screen.getByText('0トン')).toHaveClass('text-slate-100', 'tabular-nums');
     });
 
-    it('shows fallback text when a turn has no sections', () => {
+    it('セクションがないターンではフォールバックテキストを表示する', () => {
         render(<LogSummaryView turnSummaries={[{ globalTurn: 10, sections: [] }]} />);
 
         expect(screen.getByText('【ターン10】')).toBeInTheDocument();

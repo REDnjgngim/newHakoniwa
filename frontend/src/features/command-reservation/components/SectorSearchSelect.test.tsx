@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { SectorSearchSelect } from './SectorSearchSelect';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-describe('SectorSearchSelect extra', () => {
+describe('SectorSearchSelect 追加ケース', () => {
     it('value が select に反映される（null は空文字）', () => {
         render(
             <SectorSearchSelect

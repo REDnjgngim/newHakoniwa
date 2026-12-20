@@ -57,7 +57,7 @@ const sampleSummaryBuilder: LogSummaryBuilder = (turnLogs) => [
 ];
 
 describe('SectorLogPanel', () => {
-    it('shows loading skeleton while initial logs are loading', () => {
+    it('初回ログ読み込み中はスケルトンを表示する', () => {
         const loadLogs = vi.fn(() => new Promise<SectorLogsPage>(() => {}));
 
         render(
@@ -75,7 +75,7 @@ describe('SectorLogPanel', () => {
         expect(screen.getByTestId('tab-content-log')).toHaveClass('text-left');
     });
 
-    it('defaults to summary mode when buildLogSummary is provided and toggles to timeline mode', async () => {
+    it('buildLogSummary 指定時は初期表示をサマリーモードにし、通常ログモードと切り替えられる', async () => {
         const loadLogs = vi.fn(async (): Promise<SectorLogsPage> => ({
             sectorId: 1,
             logs: [createLog(1, 15, 1, '秘密の食料生産', 'secret')],
@@ -107,7 +107,7 @@ describe('SectorLogPanel', () => {
         expect(await screen.findByTestId('log-summary-view')).toBeInTheDocument();
     });
 
-    it('defaults to timeline mode when buildLogSummary is undefined', async () => {
+    it('buildLogSummary 未指定時は初期表示を通常ログモードにする', async () => {
         const loadLogs = vi.fn(async (): Promise<SectorLogsPage> => ({
             sectorId: 1,
             logs: [createLog(1, 15, 1, '通常ログ表示')],
@@ -121,7 +121,7 @@ describe('SectorLogPanel', () => {
         expect(screen.getByText('- 通常ログ表示')).toBeInTheDocument();
     });
 
-    it('shows empty state when no logs are returned', async () => {
+    it('ログが 0 件のときは空状態を表示する', async () => {
         const loadLogs = vi.fn(async (): Promise<SectorLogsPage> => ({
             sectorId: 1,
             logs: [],
@@ -142,7 +142,7 @@ describe('SectorLogPanel', () => {
         expect(await screen.findByText('まだログはありません')).toBeInTheDocument();
     });
 
-    it('shows error alert with retry button when initial load fails', async () => {
+    it('初回読み込み失敗時は再読み込みボタン付きエラーを表示する', async () => {
         const loadLogs = vi
             .fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>()
             .mockRejectedValueOnce(new Error('通信エラー'))
@@ -162,7 +162,7 @@ describe('SectorLogPanel', () => {
         expect(loadLogs).toHaveBeenCalledTimes(2);
     });
 
-    it('loads older turn via manual button and keeps existing logs on inline load-more error', async () => {
+    it('手動ボタンで前のターンを読み込み、追加読み込みエラー時は既存ログを保持する', async () => {
         const loadLogs = vi
             .fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>()
             .mockResolvedValueOnce({
@@ -195,7 +195,7 @@ describe('SectorLogPanel', () => {
         expect(loadLogs).toHaveBeenLastCalledWith({ beforeTurn: 15, turnLimit: 1 });
     });
 
-    it('automatically invokes loadMore when IntersectionObserver detects sentinel intersection', async () => {
+    it('IntersectionObserver が sentinel の交差を検知したら自動で loadMore を呼び出す', async () => {
         let observerCallback: IntersectionObserverCallback | null = null;
         const originalIntersectionObserver = globalThis.IntersectionObserver;
 
@@ -278,7 +278,7 @@ describe('SectorLogPanel', () => {
         }
     });
 
-    it('hides root with aria-hidden and does not attach IntersectionObserver while inactive', async () => {
+    it('非表示時は aria-hidden でルートを隠し、IntersectionObserver を接続しない', async () => {
         const observeMock = vi.fn();
         const disconnectMock = vi.fn();
         const originalIntersectionObserver = globalThis.IntersectionObserver;
@@ -347,7 +347,7 @@ describe('SectorLogPanel', () => {
         }
     });
 
-    it('skips buildLogSummary during timeline loadMore and computes summaries when switching back to summary', async () => {
+    it('通常ログモード中の loadMore では buildLogSummary をスキップし、サマリーモードへ戻したときに集計する', async () => {
         const loadLogs = vi
             .fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>()
             .mockResolvedValueOnce({
@@ -395,7 +395,7 @@ describe('SectorLogPanel', () => {
         expect(calledTurns).toEqual([15, 14]);
     });
 
-    it('does not re-evaluate when parent re-renders with identical prop references', async () => {
+    it('同一参照 props で親が再レンダーされても再評価されない', async () => {
         const loadLogs = vi.fn<(query?: SectorLogsQuery) => Promise<SectorLogsPage>>(async () => ({
             sectorId: 1,
             logs: [createLog(1, 15, 1, 'ターン15ログ')],

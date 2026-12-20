@@ -30,7 +30,7 @@ function createSizedDiv(height: number, scrollTop = 0, clientHeight = 200): HTML
 }
 
 describe('useVirtualList', () => {
-    it('renders only a subset of items when itemCount is large', () => {
+    it('itemCount が大きい場合は一部の要素のみを描画する', () => {
         const { result } = renderHook(() =>
             useVirtualList({
                 itemCount: 500,
@@ -48,7 +48,7 @@ describe('useVirtualList', () => {
         expect(result.current.virtualItems.some((item) => item.index === 100)).toBe(false);
     });
 
-    it('updates the visible slice when scrolling', () => {
+    it('スクロール時に表示範囲を更新する', () => {
         const { result } = renderHook(() =>
             useVirtualList({
                 itemCount: 200,
@@ -78,7 +78,7 @@ describe('useVirtualList', () => {
         expect(item50?.offsetTop).toBe(2000);
     });
 
-    it('updates totalHeight and offsets when item heights are measured', () => {
+    it('要素の高さを実測すると totalHeight と offsetTop を更新する', () => {
         const { result } = renderHook(() =>
             useVirtualList({
                 itemCount: 10,
@@ -102,7 +102,7 @@ describe('useVirtualList', () => {
         expect(item2?.offsetTop).toBe(160);
     });
 
-    it('updates measured height when ResizeObserver reports a wrap change', () => {
+    it('ResizeObserver が折り返しによる高さ変化を通知したときに実測高さを更新する', () => {
         let observerCallback: ResizeObserverCallback | null = null;
         const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -182,7 +182,7 @@ describe('useVirtualList', () => {
         }
     });
 
-    it('returns empty virtualItems and zero totalHeight when itemCount is 0', () => {
+    it('itemCount が 0 のときは空の virtualItems と totalHeight 0 を返す', () => {
         const { result } = renderHook(() =>
             useVirtualList({
                 itemCount: 0,
@@ -195,7 +195,7 @@ describe('useVirtualList', () => {
         expect(result.current.virtualItems).toEqual([]);
     });
 
-    it('updates the visible slice on scroll event under StrictMode', () => {
+    it('StrictMode 下でも scroll イベントで表示範囲を更新する', () => {
         const wrapper = ({ children }: { children: ReactNode }) => createElement(StrictMode, null, children);
         const { result } = renderHook(
             () =>
@@ -224,7 +224,7 @@ describe('useVirtualList', () => {
         expect(indices).toContain(40);
     });
 
-    it('does not re-run stable getItemKey or estimateItemHeight when scrolling', () => {
+    it('スクロール時に安定した getItemKey と estimateItemHeight を再実行しない', () => {
         const getItemKey = vi.fn((index: number) => `item-${index}`);
         const estimateItemHeight = vi.fn(() => 40);
 

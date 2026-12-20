@@ -42,7 +42,7 @@ describe('command-detail-logic', () => {
     it('clampSliderValue: NaN→min', () => {
         expect(clampSliderValue(NaN, 1, 5)).toBe(1);
     });
-    it('clampSliderValue: floor & clamp', () => {
+    it('clampSliderValue: 切り捨てと範囲クランプを行う', () => {
         expect(clampSliderValue(2.7, 1, 5)).toBe(2);
         expect(clampSliderValue(10, 1, 5)).toBe(5);
     });

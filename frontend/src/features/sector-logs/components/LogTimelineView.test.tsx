@@ -25,7 +25,7 @@ function createLog(
 }
 
 describe('LogTimelineView', () => {
-    it('renders turn headings, bullet prefixes, and (秘) prefix only for secret logs', () => {
+    it('ターン見出しと箇条書きプレフィックスを表示し、秘密ログにのみ (秘) を付ける', () => {
         const turnGroups: TurnLogGroup[] = [
             {
                 globalTurn: 15,
@@ -55,7 +55,7 @@ describe('LogTimelineView', () => {
         expect(log2.compareDocumentPosition(log1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('virtualizes large log lists and renders different rows after scrolling', () => {
+    it('大量ログを仮想化し、スクロール後に別の行を描画する', () => {
         const logs = Array.from({ length: 300 }, (_, i) => createLog(i + 1, 15, i + 1, `ログエントリ ${i + 1}`));
         const turnGroups: TurnLogGroup[] = [{ globalTurn: 15, logs }];
 
@@ -79,7 +79,7 @@ describe('LogTimelineView', () => {
         expect(afterScrollLogs.length).toBeLessThan(40);
     });
 
-    it('renders footer content below the virtualized area', () => {
+    it('仮想化エリアの下にフッターを描画する', () => {
         const turnGroups: TurnLogGroup[] = [
             {
                 globalTurn: 15,
